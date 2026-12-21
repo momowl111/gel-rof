@@ -26,6 +26,7 @@
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:64px}
 @media (max-width:899px){html{scroll-padding-bottom:84px}}
 @media (prefers-reduced-motion:no-preference){html.smooth{scroll-behavior:smooth}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
 body{margin:0;color:var(--text);background:#f4f5f8;font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
@@ -48,6 +49,9 @@ a:hover{text-decoration:underline}
 .topbar-inner{max-width:1040px;margin:0 auto;padding:0 16px;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{font-weight:600;font-size:17px;color:var(--text);letter-spacing:.01em}
 .brand:hover{text-decoration:none}
+/* 苹果的大标题做法：大标题还在屏幕上时，顶栏不重复显示小标题（.ready 由脚本加，没有脚本时小标题照常显示） */
+.topbar.ready .brand{opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
+.topbar.ready.scrolled .brand{opacity:1;visibility:visible}
 .navseg{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--track)}
 .navseg a{padding:4px 14px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text);line-height:1.6}
 .navseg a:hover{text-decoration:none;background:rgba(255,255,255,.28)}
@@ -158,6 +162,7 @@ details.fold[open]>summary{margin-bottom:6px}
 /* 表格 */
 .table-wrap{overflow-x:auto;margin-top:10px}
 table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+@media (min-width:900px){#matrix,#etable{max-width:720px}}
 th,td{border-bottom:1px solid var(--sep);padding:10px 8px;text-align:center;white-space:nowrap}
 th:first-child,td:first-child{text-align:left}
 thead th{color:var(--text2);font-weight:600;font-size:12.5px;line-height:1.35}
@@ -477,26 +482,26 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     <h3>同一颗水弹，不同初速</h3>
     <p class="hint">单位 J/cm²。蓝框是你填的初速，红字是达到 1.8 的。</p>
     <div class="table-wrap"><table id="etable"></table></div>
-    <p class="caveat">这里只按公式算数，不是法律意见。鉴定按离枪口 30&nbsp;cm、每组 3 发里最快的一发算，有时改用 BB 弹或硬弹测，结果可能比这里算的高很多。</p>
+    <p class="caveat"><b>这里只按公式算数，不是法律意见。</b>鉴定按离枪口 30&nbsp;cm、每组 3 发里最快的一发算，有时改用 BB 弹或硬弹测，结果可能比这里算的高很多。达到 1.8&nbsp;J/cm² 会被认定为枪支，两支以上就可能构成犯罪；制造、销售仿真枪也违法。</p>
     <details class="fold"><summary><h3 class="sumh">0.16 和 1.8 这两个数从哪来</h3></summary>
     <ul class="law">
-      <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30 cm 处的速度算（GA/T 718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
-      <li><b>≥ 1.8 J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
-      <li><b>0.16–1.8 J/cm²（两端都不含）：</b><a href="http://www.gd.gov.cn/zwgk/wjk/zcfgk/content/post_2719950.html" rel="noopener" target="_blank">公安部《仿真枪认定标准》</a>（公通字〔2008〕8 号）第一条第 1 项：符合枪支构成要件、比动能在这个区间的，可以认定为仿真枪。第 2、3 项看外形、颜色、机构材质和长度，跟比动能无关；三项中符合任何一项，都可以认定为仿真枪。制造、销售仿真枪违法。</li>
-      <li><b>≤ 0.16 J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16 J/cm²，外形、颜色也不得与制式枪支相同或相似；GB 6675.2—2025 对动能超过 0.08 J 的弹射玩具也限 1600 J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
+      <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30&nbsp;cm 处的速度算（GA/T 718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
+      <li><b>≥ 1.8&nbsp;J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
+      <li><b>0.16–1.8&nbsp;J/cm²（两端都不含）：</b><a href="http://www.gd.gov.cn/zwgk/wjk/zcfgk/content/post_2719950.html" rel="noopener" target="_blank">公安部《仿真枪认定标准》</a>（公通字〔2008〕8 号）第一条第 1 项：符合枪支构成要件、比动能在这个区间的，可以认定为仿真枪。第 2、3 项看外形、颜色、机构材质和长度，跟比动能无关；三项中符合任何一项，都可以认定为仿真枪。制造、销售仿真枪违法。</li>
+      <li><b>≤ 0.16&nbsp;J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16&nbsp;J/cm²，外形、颜色也不得与制式枪支相同或相似；GB 6675.2—2025 对动能超过 0.08&nbsp;J 的弹射玩具也限 1600&nbsp;J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
       <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T 26701），不改变上面这几条线。</li>
     </ul>
     </details>
     <details class="fold"><summary><h3 class="sumh">为什么和鉴定结果可能差很多</h3></summary>
     <ul class="law">
-      <li>鉴定按 GA/T 953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7 mm 硬弹测，结果可能比用水弹高很多。</li>
+      <li>鉴定按 GA/T 953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7&nbsp;mm 硬弹测，结果可能比用水弹高很多。</li>
       <li>同一把枪多次鉴定能差一倍：<a href="https://www.thepaper.cn/newsDetail_forward_26224677" rel="noopener" target="_blank">甘肃武威水弹枪案</a>里同一支枪测出过 2.38 到 4.61&nbsp;J/cm²。</li>
-      <li>测速器自带的 J/cm² 默认按 6 mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
+      <li>测速器自带的 J/cm² 默认按 6&nbsp;mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
     </ul>
     </details>
   </section>
 
-  <footer>估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。<br>改装别追求初速：国内枪口比动能达到 1.8 J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</footer>
+  <footer>估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。<br>改装别追求初速：国内枪口比动能达到 1.8&nbsp;J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</footer>
 </div>
 
 <div class="dock hide" id="dock" aria-hidden="true"><span id="dock-main">--</span><span class="s" id="dock-sub"></span></div>
@@ -1364,6 +1369,14 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var a = ev.target.closest ? ev.target.closest('a') : null;
     if (a) setNav(a.id.replace('nav-', ''));
   });
+  /* 顶栏小标题：大标题滚到顶栏下面以后才出现 */
+  if ('IntersectionObserver' in window) {
+    var bar = document.querySelector('.topbar');
+    bar.classList.add('ready');
+    new IntersectionObserver(function (entries) {
+      bar.classList.toggle('scrolled', !entries[entries.length - 1].isIntersecting);
+    }, { rootMargin: '-' + bar.offsetHeight + 'px 0px 0px 0px' }).observe(document.querySelector('header h1'));
+  }
   /* 打开带 #energy 的链接时直接到位，之后点导航才平滑滚动 */
   addEventListener('load', function () { setTimeout(function () { document.documentElement.classList.add('smooth'); }, 0); });
 
