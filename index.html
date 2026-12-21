@@ -8,158 +8,223 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a5f'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{
-  --ink:#1c2430; --muted:#5d6876; --faint:#6b7684; --line:#e2e6eb; --field:#7b8592; --panel:#f6f8fa;
-  --navy:#1f3a5f; --navy-2:#2c5282; --navy-soft:#eaf0f7; --bronze:#9a6a3a;
-  --warn:#8a4600; --warn-bg:#fff5e8; --err:#b42318; --radius:12px;
+  color-scheme:light;
+  --text:#1d1d1f; --text2:#6e6e73;
+  --sep:rgba(60,60,67,.14); --field-b:rgba(60,60,67,.42);
+  --blue:#0071e3; --blue-soft:rgba(0,113,227,.11); --blue-ring:rgba(0,113,227,.26);
+  --warn:#9a4a00; --warn-bg:rgba(255,149,0,.13);
+  --err:#d70015; --err-bg:rgba(255,59,48,.10);
+  --glass:rgba(255,255,255,.62); --glass-b:rgba(255,255,255,.78);
+  --shadow:0 12px 32px rgba(15,23,42,.07),0 1px 2px rgba(15,23,42,.04);
+  --track:rgba(118,118,128,.14);
+  --r-card:22px; --r-field:12px;
+  /* 底色上的淡彩光晕：很淡，只为让毛玻璃看得出来（用户选了“白透”版，2026-12-22） */
+  --wash1:rgba(140,185,255,.20); --wash2:rgba(200,180,255,.15); --wash3:rgba(255,200,180,.13); --wash4:rgba(160,225,210,.10);
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{margin:0;background:#fff;color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
-a{color:var(--navy-2)}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{margin:0;color:var(--text);background:#f4f5f8;font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(55vmax 45vmax at 8% 0%,var(--wash1),transparent 70%),
+    radial-gradient(50vmax 40vmax at 100% 8%,var(--wash2),transparent 70%),
+    radial-gradient(55vmax 45vmax at 85% 100%,var(--wash3),transparent 70%),
+    radial-gradient(45vmax 40vmax at 0% 90%,var(--wash4),transparent 70%),
+    linear-gradient(180deg,#f8f9fb 0%,#eef1f5 100%)}
+a{color:var(--blue);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-.wrap{max-width:1040px;margin:0 auto;padding:24px 16px 104px}
-header h1{margin:0;font-size:26px;line-height:1.3;color:var(--navy);letter-spacing:.02em}
-header p{margin:6px 0 0;color:var(--muted)}
-.layout{display:grid;gap:16px;margin-top:20px}
+
+/* 毛玻璃 */
+.card,.topbar,.dock{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:1px solid var(--glass-b);box-shadow:var(--shadow)}
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.card,.topbar,.dock{background:rgba(255,255,255,.94)}}
+@media (prefers-reduced-transparency:reduce){.card,.topbar,.dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* 顶栏 */
+.topbar{position:sticky;top:0;z-index:20;border-width:0 0 1px;border-color:rgba(60,60,67,.10);border-radius:0;box-shadow:none;background:rgba(255,255,255,.68)}
+.topbar-inner{max-width:1040px;margin:0 auto;padding:0 16px;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:600;font-size:17px;color:var(--text);letter-spacing:.01em}
+.brand:hover{text-decoration:none}
+.navseg{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--track)}
+.navseg a{padding:4px 14px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text);line-height:1.6}
+.navseg a:hover{text-decoration:none;background:rgba(255,255,255,.5)}
+.navseg a.on{background:#fff;font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+
+.wrap{max-width:1040px;margin:0 auto;padding:0 16px 104px}
+header{padding:30px 4px 6px}
+header h1{margin:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.015em}
+header p{margin:8px 0 0;color:var(--text2);font-size:16px}
+@media (min-width:900px){header{padding-top:44px}header h1{font-size:42px}header p{font-size:18px}}
+#rof,#energy{scroll-margin-top:64px}
+.layout{display:grid;gap:16px;margin-top:18px}
 @media (min-width:900px){
   .layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
-  .result{position:sticky;top:16px}
-  .wrap{padding-bottom:48px}
+  .result{position:sticky;top:68px}
+  .wrap{padding-bottom:56px}
 }
-.card{border:1px solid var(--line);border-radius:var(--radius);padding:18px 18px 20px;background:#fff;min-width:0}
-.field{margin:0 0 20px}
+.card{border-radius:var(--r-card);padding:20px 20px 22px;min-width:0}
+.gap{margin-top:16px}
+section.card h2{font-size:21px;line-height:1.3;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
+section.card h3{font-size:15px;font-weight:600;margin:20px 0 6px}
+
+/* 表单 */
+.field{margin:0 0 22px}
 .field:last-child{margin-bottom:0}
-.label{display:block;font-weight:600;margin:0 0 8px}
-.hint{margin:6px 0 0;color:var(--muted);font-size:13.5px;line-height:1.55}
-.err{margin:6px 0 0;color:var(--err);font-size:13.5px}
-.inputwrap{display:flex;align-items:center;gap:8px;border:1px solid var(--field);border-radius:10px;padding:0 12px;background:#fff}
-.inputwrap:focus-within{border-color:var(--navy);box-shadow:0 0 0 3px var(--navy-soft)}
+.label{display:block;font-weight:600;font-size:15px;margin:0 0 8px}
+.hint{margin:7px 0 0;color:var(--text2);font-size:13px;line-height:1.6}
+.err{margin:7px 0 0;color:var(--err);font-size:13.5px}
+.inputwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.78);border:1px solid var(--field-b);border-radius:var(--r-field);padding:0 14px;transition:border-color .15s,box-shadow .15s}
+.inputwrap:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px var(--blue-ring)}
 .inputwrap.bad{border-color:var(--err)}
-.inputwrap input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:20px;font-weight:600;height:46px;background:transparent;color:var(--ink);font-variant-numeric:tabular-nums}
-.inputwrap input::placeholder{font-weight:400;color:var(--faint);font-size:16px}
-.inputwrap.small input{font-size:17px;height:42px}
+.inputwrap input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:22px;font-weight:600;height:50px;background:transparent;color:var(--text);font-variant-numeric:tabular-nums}
+.inputwrap input::placeholder{font-weight:400;color:#737378;font-size:16px}
+.inputwrap.small input{font-size:17px;height:44px}
 .custom{margin-top:8px}
-.suffix{color:var(--muted);font-size:14px;white-space:nowrap}
-.check{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:14px;color:var(--ink);cursor:pointer}
-.check input{width:18px;height:18px;margin:0;accent-color:var(--navy)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.chips button{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 12px;font:inherit;font-size:14px;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
-.chips button[aria-pressed="true"]{border-color:var(--navy);color:var(--navy);background:var(--navy-soft);font-weight:600}
-.seg{display:flex;flex-wrap:wrap;gap:8px}
+.suffix{color:var(--text2);font-size:14px;white-space:nowrap}
+.check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;cursor:pointer}
+.check input{width:18px;height:18px;margin:0;accent-color:var(--blue)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{border:1px solid rgba(60,60,67,.18);background:rgba(255,255,255,.6);border-radius:999px;padding:4px 13px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s}
+.chips button:hover{background:rgba(255,255,255,.95)}
+.chips button[aria-pressed="true"]{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600}
+
+/* iOS 分段选择 */
+.seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:12px;background:var(--track)}
 .seg.grid{display:grid}
 #gr-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
 #sp-seg{grid-template-columns:repeat(4,minmax(0,1fr))}
 #cut-seg{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media (min-width:560px){#gr-seg{grid-template-columns:repeat(6,minmax(0,1fr))}#sp-seg{grid-template-columns:repeat(7,minmax(0,1fr))}}
-.seg label{position:relative;flex:1 1 0;min-width:68px}
-.seg.grid label{min-width:0}
+#ed-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:560px){#gr-seg,#ed-seg{grid-template-columns:repeat(6,minmax(0,1fr))}#sp-seg{grid-template-columns:repeat(7,minmax(0,1fr))}}
+.seg label{position:relative;flex:1 1 0;min-width:0}
 .seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.seg span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:46px;height:100%;padding:6px 6px;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:600;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums}
-.seg small{font-weight:400;font-size:12px;color:var(--muted);margin-top:2px}
-.seg input:checked+span{border-color:var(--navy);background:var(--navy);color:#fff}
-.seg input:checked+span small{color:#d6e2f0}
-.seg input:focus-visible+span{outline:2px solid var(--navy-2);outline-offset:2px}
-.seg label:hover span{border-color:#c5cdd6}
-.seg input:checked+span:hover{border-color:var(--navy)}
-.seg.dim span{opacity:.5}
-details.more{border-top:1px solid var(--line);margin-top:4px;padding-top:14px}
-details.more>summary{cursor:pointer;font-weight:600;color:var(--navy-2);list-style:none}
-details.more>summary::-webkit-details-marker{display:none}
-details.more>summary::before{content:"＋ "}
-details.more[open]>summary::before{content:"－ "}
-details.more .inner{margin-top:16px}
-.eyebrow{color:var(--muted);font-size:14px;font-weight:400;margin:0}
-header .jump{margin-top:4px;font-size:14px}
+.seg span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;height:100%;padding:5px 6px;border-radius:10px;font-size:15px;font-weight:500;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums;transition:background .15s,box-shadow .15s}
+.seg small{font-weight:400;font-size:11.5px;color:var(--text2);margin-top:1px}
+.seg label:hover span{background:rgba(255,255,255,.5)}
+.seg input:checked+span{background:#fff;font-weight:600;box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04)}
+.seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:1px}
+.seg.dim{opacity:.5}
+.seg.unit{margin-top:10px;max-width:220px}
+
+/* 折叠 */
+details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--blue);font-weight:600}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s;margin:0 2px}
+details[open]>summary::before{transform:rotate(45deg)}
+details.more{border-top:1px solid var(--sep);margin-top:4px;padding-top:16px}
+details.more .inner{margin-top:18px}
+details.calc{margin-top:12px}
+details.calc>summary{font-size:14px}
+details.fold{border-top:1px solid var(--sep);margin-top:18px;padding-top:14px}
+details.fold>summary{font-size:15px}
+details.fold[open]>summary{margin-bottom:6px}
+.notes details.fold:first-of-type{border-top:0;margin-top:6px;padding-top:0}
+
+/* 结果 */
+.eyebrow{color:var(--text2);font-size:13px;font-weight:600;letter-spacing:.02em;margin:0}
+.big{display:flex;align-items:baseline;gap:6px;margin:4px 0 6px;flex-wrap:wrap}
+.big .num{font-size:64px;font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big .approx,.big .u{font-size:20px;font-weight:600;color:var(--text2)}
+.nonum .big .approx,.nonum .big .u{display:none}
+.nonum .big .num{font-size:40px}
+.invalid .big .num{color:#a1a1a6}
+.meta{margin:0;font-size:15px}
+.meta b{font-variant-numeric:tabular-nums}
+.note{margin:6px 0 0;color:var(--text2);font-size:13px}
+.theory{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--sep);color:var(--text2);font-size:14px}
+.theory b{color:var(--text);font-variant-numeric:tabular-nums}
+.steps{font-size:14px;background:rgba(118,118,128,.08);border-radius:12px;padding:10px 12px;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.75}
+.steps p{margin:0}
+.steps .sub{color:var(--text2);font-size:13px}
+.badge{display:inline-block;font-size:12px;font-weight:600;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:0 9px;margin-left:6px;vertical-align:2px}
+.warnings{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
+.warnings:empty{display:none}
+.warnings li{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.55}
+.actions{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn{border:0;background:var(--blue-soft);color:var(--blue);border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn:hover{background:rgba(0,113,227,.18)}
+.status{font-size:13px;color:var(--text2)}
+
+/* 表格 */
+.table-wrap{overflow-x:auto;margin-top:10px}
+table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
+th,td{border-bottom:1px solid var(--sep);padding:10px 8px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+thead th{color:var(--text2);font-weight:600;font-size:12.5px;line-height:1.35}
+tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
+tbody th{font-weight:600}
+tbody th small{display:block;font-weight:400;color:var(--text2);font-size:12px}
+td.weak{color:var(--text2)}
+td.hot{color:var(--err);font-weight:600}
+td.cur,td.cur.weak{background:var(--blue-soft);color:var(--blue);font-weight:700;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--blue)}
+td.cur.hot{color:var(--err);background:var(--err-bg);box-shadow:inset 0 0 0 1.5px var(--err)}
+
+/* 比动能 */
 .egrid{display:grid;gap:16px;margin-top:14px}
 @media (min-width:900px){.egrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
-.eresult{border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px 18px;background:var(--panel)}
-.eresult .big .num{font-size:52px}
-.seg.unit{margin-top:8px;max-width:240px}
-#ed-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (min-width:560px){#ed-seg{grid-template-columns:repeat(6,minmax(0,1fr))}}
-.e2{margin:4px 0 0;font-size:14px;color:var(--ink)}
+#eform,.eresult{min-width:0}
+.eresult{background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85);border-radius:18px;padding:18px;box-shadow:inset 0 1px 0 rgba(255,255,255,.7)}
+.eresult .big .num{font-size:56px}
+.e2{margin:4px 0 0;font-size:14px}
 .e2 b{font-variant-numeric:tabular-nums}
-.ebar{position:relative;height:10px;border-radius:999px;margin:18px 8px 32px;background:linear-gradient(90deg,#dbe5f0 0 6.4%,#f5dcb9 6.4% 72%,#f1c4be 72% 100%)}
-.ebar .tick{position:absolute;top:-5px;width:2px;height:20px;margin-left:-1px;background:var(--muted)}
-.ebar .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ebar .dot{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--navy);border:3px solid #fff;box-shadow:0 0 0 1px var(--navy);transform:translate(-50%,-50%)}
+.ebar{position:relative;height:8px;border-radius:999px;margin:20px 10px 34px;background:linear-gradient(90deg,#cfe0f4 0 6.4%,#fbe1bc 6.4% 72%,#f7c8c2 72% 100%)}
+.ebar .tick{position:absolute;top:-5px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:rgba(60,60,67,.45)}
+.ebar .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ebar .tick.t1 span{left:-2px;transform:none}
+.ebar .dot{position:absolute;top:50%;width:22px;height:22px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--text) 0 3.5px,#fff 4px);box-shadow:0 1px 4px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.08)}
+.ebar .dot.heavy{width:14px;height:14px;background:#fff;border:2px solid var(--err);box-shadow:none}
 .ezone{margin:0;font-weight:600;line-height:1.55}
-.ezone.z0{color:var(--navy)}
+.ezone.z0{color:var(--blue)}
 .ezone.z1{color:var(--warn)}
 .ezone.z2{color:var(--err)}
-td.hot{color:var(--err);font-weight:600}
-.law{margin:6px 0 0;padding-left:1.3em}
-.law li{margin:6px 0}
-#eform,.eresult{min-width:0}
-.eresult .eyebrow{margin:0;font-size:14px}
-.ebar .tick.t1 span{left:-2px;transform:none}
-.ebar .dot.heavy{width:14px;height:14px;border:2px solid var(--err);background:#fff;box-shadow:none}
-.ewarn{margin:6px 0 0;color:var(--warn);font-size:13.5px;line-height:1.55}
-.linkbtn{border:0;background:none;padding:0;color:var(--navy-2);text-decoration:underline;font:inherit;cursor:pointer}
-.e-inline{margin:6px 0 0;font-weight:600;font-size:15px;color:var(--navy)}
+.ewarn{margin:7px 0 0;color:var(--warn);font-size:13.5px;line-height:1.55}
+.linkbtn{border:0;background:none;padding:0;color:var(--blue);text-decoration:underline;font:inherit;cursor:pointer}
+.e-inline{margin:8px 0 0;font-weight:600;font-size:15px;color:var(--blue)}
 .e-inline:empty{display:none}
 .e-inline.z1{color:var(--warn)}
 .e-inline.z2{color:var(--err)}
 @media (min-width:900px){.e-inline{display:none}}
-.big{display:flex;align-items:baseline;gap:6px;color:var(--navy);margin:4px 0 6px;flex-wrap:wrap}
-.big .num{font-size:60px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.big .approx,.big .u{font-size:18px;font-weight:600}
-.nonum .big .approx,.nonum .big .u{display:none}
-.nonum .big .num{font-size:40px}
-.invalid .big .num{color:var(--faint)}
-.meta{margin:0;font-size:15px}
-.meta b{font-variant-numeric:tabular-nums}
-.note{margin:4px 0 0;color:var(--muted);font-size:13px}
-.theory{margin:12px 0 0;padding-top:12px;border-top:1px dashed var(--line);color:var(--muted);font-size:14px}
-.theory b{color:var(--ink);font-variant-numeric:tabular-nums}
-details.calc{margin-top:10px}
-details.calc>summary{cursor:pointer;color:var(--navy-2);font-size:14px}
-.steps{font-size:14px;background:var(--panel);border-radius:8px;padding:10px 12px;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.75}
-.steps p{margin:0}
-.steps .sub{color:var(--muted);font-size:13px}
-.badge{display:inline-block;font-size:12px;border:1px solid var(--bronze);color:var(--bronze);border-radius:999px;padding:0 8px;margin-left:6px;vertical-align:2px}
-.warnings{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
-.warnings:empty{display:none}
-.warnings li{background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.55}
-.actions{display:flex;align-items:center;gap:10px;margin-top:14px;flex-wrap:wrap}
-.btn{border:1px solid var(--navy);color:var(--navy);background:#fff;border-radius:10px;padding:7px 14px;font:inherit;font-size:14px;cursor:pointer}
-.btn:hover{background:var(--navy-soft)}
-.status{font-size:13px;color:var(--muted)}
-section.card h2{font-size:18px;margin:0 0 6px;color:var(--navy)}
-section.card h3{font-size:15px;margin:18px 0 6px}
-.table-wrap{overflow-x:auto;margin-top:10px}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
-th,td{border-bottom:1px solid var(--line);padding:9px 8px;text-align:center;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
-thead th{color:var(--muted);font-weight:600;font-size:13px;line-height:1.35}
-tbody th{font-weight:600}
-tbody th small{display:block;font-weight:400;color:var(--muted);font-size:12px}
-td.weak{color:var(--muted)}
-td.cur,td.cur.weak{background:var(--navy-soft);color:var(--navy);font-weight:700;box-shadow:inset 0 0 0 2px var(--navy)}
-td.cur.hot{color:var(--err);box-shadow:inset 0 0 0 2px var(--err)}
+.law{margin:6px 0 0;padding-left:1.3em}
+.law li{margin:6px 0}
+.caveat{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(118,118,128,.08);color:var(--text2);font-size:13.5px}
+
+/* 说明 */
 .notes ol,.notes ul{margin:6px 0 0;padding-left:1.3em}
-.notes li{margin:4px 0}
+.notes li{margin:5px 0}
 .notes p{margin:6px 0 0}
-.refs{font-size:13.5px;color:var(--muted)}
+.refs{font-size:13.5px;color:var(--text2)}
 .refs a{word-break:break-all}
-footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-height:1.7}
-.dock{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));background:var(--navy);color:#fff;border-radius:12px;padding:10px 16px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;box-shadow:0 6px 22px rgba(16,32,56,.28);transition:opacity .2s,transform .2s;z-index:10}
+footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8}
+
+/* 手机底部结果条 */
+.dock{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));border-radius:18px;padding:11px 18px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.74);transition:opacity .2s,transform .2s;z-index:10}
 .dock b{font-size:22px;font-variant-numeric:tabular-nums}
-.dock .s{font-size:13px;color:#cfdbe9;text-align:right}
+.dock .s{font-size:13px;color:var(--text2);text-align:right}
 .dock.hide{opacity:0;transform:translateY(14px);pointer-events:none}
 @media (min-width:900px){.dock{display:none}}
-@media (max-width:380px){.big .num{font-size:50px}}
+@media (max-width:380px){.big .num{font-size:52px}.eresult .big .num{font-size:48px}header h1{font-size:28px}}
 </style>
 </head>
 <body>
+<nav class="topbar" aria-label="页面导航">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">水弹计算器</a>
+    <div class="navseg">
+      <a href="#rof" id="nav-rof" class="on">射速</a>
+      <a href="#energy" id="nav-energy">比动能</a>
+    </div>
+  </div>
+</nav>
 <div class="wrap">
-  <header>
+  <header id="top">
     <h1>水弹射速、比动能计算器</h1>
-    <p>填马达转速、齿比、电池和有刷/无刷，估算每秒能打多少发。</p>
-    <p class="jump"><a href="#energy">按初速算比动能 ↓</a></p>
+    <p>填马达转速、齿比和电池，估算每秒能打多少发；填初速，算枪口比动能。</p>
   </header>
 
+  <div id="rof">
   <div class="layout">
     <form class="card" id="form" autocomplete="off" novalidate>
       <div class="field">
@@ -280,14 +345,56 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     </div>
   </div>
 
-  <section class="card" style="margin-top:16px" aria-labelledby="matrix-title">
+  <section class="card gap" aria-labelledby="matrix-title">
     <h2 id="matrix-title">换齿比、换电池会怎样</h2>
     <p class="hint" id="matrix-note">&nbsp;</p>
     <div class="table-wrap"><table id="matrix"></table></div>
     <p class="hint" id="matrix-foot"></p>
   </section>
 
-  <section class="card" id="energy" style="margin-top:16px" aria-labelledby="energy-title">
+  <section class="card notes gap" aria-labelledby="how-title">
+    <h2 id="how-title">射速是怎么算的</h2>
+    <p class="hint">空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60，再乘带载系数。系数按 40 组公开实测拟合，误差约 ±9%。</p>
+    <details class="fold"><summary>公式细节</summary>
+    <ol>
+      <li>扇齿转一圈打一发（双扇齿两发）。齿比 18.72:1 就是马达转 18.72 圈、扇齿转一圈。所以 <b>空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60</b>。</li>
+      <li>马达转速和电压基本成正比：按 11.1V 标 40K 的马达，接 7.4V 空载约 26.7K。</li>
+      <li><b>估算射速 = 空载射速 × 带载系数，带载系数 = 1.10 − 负载项</b>。1.10 主要来自电量充足时电池比标称电压高（3 节锂电满电 12.6V，比 11.1V 高 13.5%）。</li>
+      <li>负载项 = 马达系数（无刷 0.14，有刷 0.27）× (18.72 ÷ 齿比) × 弹簧项 × 切齿项 × 电池项（航模锂电 1，18650、镍氢 1.3）× (11.1 ÷ 电池电压) 的 0.25 次方。弹簧项 = (弹簧 M 数 ÷ 95) 的平方（有刷用 1.5 次方）；切齿项 = 1 − 0.15 × 切掉的齿数。齿比越偏高速、弹簧越硬、电池越差、电压越低，负载项越大。有刷的马达系数约是无刷的两倍，这是多数情况，好的有刷马达也能接近无刷。</li>
+    </ol>
+    </details>
+    <details class="fold"><summary>这些系数从哪来</summary>
+    <p>用 40 组公开数据做最小二乘拟合（无刷 26 组、有刷 14 组），对数误差约 ±9%。40 组里注明测量方式（测速器、录音、对照实验）的约四分之一，5 组是厂家或商家标称，其余没说怎么测；约三分之一的电池电压或标称电压是按常见情况补的。电池系数 1.3 和弹簧的平方关系是按少量对比数据设定的，不是拟合出来的。拟合用的实测约九成落在页面给的常见范围内。</p>
+    <p>同样 11.1V 航模锂电、18:1 不切齿、M90 左右的弹簧，本页无刷的带载系数约 0.97，有刷约 0.85。水弹 18:1 不切齿的实测多在 0.87–0.94，所以这种配置本页可能偏高几个百分点；16:1 反过来，实测常比本页快 5%–10%。同一把枪 7.4V 换 11.1V，实测射速多在 1.5 倍上下（1.2–1.75 都有），本页算出来约 1.5–1.55 倍。</p>
+    </details>
+    <details class="fold"><summary>算不准的地方</summary>
+    <ul>
+      <li>转速标法：国产水弹马达多按 11.1V 空载标，但个体差 ±10% 很常见，杂牌可能虚标；进口 BB 马达有的按 8.4V 标，有的不写。标称电压选错一档，结果差三分之一到一半。</li>
+      <li>电量：满电时最快，电量下去会慢一截。本页按电量充足算，范围下限大致对应电量一般或电池偏弱。</li>
+      <li>火控：装了火控并设了射速上限、或带软启动的，以火控为准。</li>
+      <li>供弹：水弹还受弹匣和推嘴限制。约 30 发/秒以上很多原装弹匣会供不上，40 发/秒以上一般要压力弹匣，波箱转得再快也会空打。</li>
+      <li>装配：齿轮垫片、润滑、气密、线材都会影响。想要准，就实测一次，填到“实测校准”。</li>
+    </ul>
+    </details>
+    <details class="fold"><summary>主要参考</summary>
+    <ul class="refs">
+      <li><a href="https://bbs.sdgun.com.cn/thread-2583848-1-1.html" rel="noopener" target="_blank">SDGun：速凌入门无刷 28000，13:1 / 16:1 / 18:1 和 M100–M160 弹簧对照实测</a></li>
+      <li><a href="http://bbs.sdgun.com.cn/forum.php?mod=viewthread&amp;page=1&amp;tid=1175204" rel="noopener" target="_blank">SDGun：速凌超薄无刷 43000 + 18:1 + M90，测速器 34–35 发/秒</a></li>
+      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-1646162.html" rel="noopener" target="_blank">SDGun：双扇齿 9:1 实测（34000–60000 转）</a></li>
+      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-1992556.html" rel="noopener" target="_blank">SDGun：AK105、司马 M4 原装与换齿后 7.4V / 11.1V 实测</a></li>
+      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-3796342.html" rel="noopener" target="_blank">SDGun：40000 + 18:1 跑 32 发/秒，加延时器和压力匣才供得上弹</a></li>
+      <li><a href="https://www.airsoftmotor.com/airsoft-motor/n52-460-high-speed-motor.html" rel="noopener" target="_blank">驰海 N52-460 参数（11.1V / 7.4V 转速和厂家标的射速）</a></li>
+      <li><a href="https://www.chaolimotor.com/products_details/1186408796181749760.html" rel="noopener" target="_blank">超力马达参数表（按 11.1V 空载标）</a></li>
+      <li><a href="https://airsoft-forums.uk/goto/post?id=150765" rel="noopener" target="_blank">airsoft-forums.uk：四款有刷马达在同一把水弹里的录音实测</a></li>
+      <li><a href="https://www.airsoftsociety.com/threads/t238-brushless-motor-review.167246/page-2" rel="noopener" target="_blank">airsoftsociety：T238 无刷 33K，7.4V / 11.1V 实测</a></li>
+      <li><a href="https://airsoftstation.com/airsoft-station-blog/brushless-motor-rpm-guide-for-airsoft-aegs/" rel="noopener" target="_blank">Airsoft Station：无刷马达带载转速测试（7.4V / 9.6V / 11.1V）</a></li>
+    </ul>
+    </details>
+  </section>
+
+  </div>
+
+  <section class="card gap" id="energy" aria-labelledby="energy-title">
     <h2 id="energy-title">按初速算比动能</h2>
     <p class="hint">枪口比动能 = 每发水弹的动能 ÷ 水弹的横截面积，单位 J/cm²。它和射速无关，只看初速和水弹有多重、多大。</p>
     <div class="egrid">
@@ -357,7 +464,8 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     <h3>同一颗水弹，不同初速</h3>
     <p class="hint">单位 J/cm²。蓝框是你填的初速，红字是达到 1.8 的。</p>
     <div class="table-wrap"><table id="etable"></table></div>
-    <h3>0.16 和 1.8 这两个数</h3>
+    <p class="caveat">这里只按公式算数，不是法律意见。鉴定按离枪口 30 cm、每组 3 发里最快的一发算，有时不用水弹测，结果可能差很多。</p>
+    <details class="fold"><summary>0.16 和 1.8 这两个数从哪来</summary>
     <ul class="law">
       <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30 cm 处的速度算（GA/T 718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
       <li><b>≥ 1.8 J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
@@ -365,47 +473,14 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
       <li><b>≤ 0.16 J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16 J/cm²，外形、颜色也不得与制式枪支相同或相似；GB 6675.2—2025 对动能超过 0.08 J 的弹射玩具也限 1600 J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
       <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T 26701），不改变上面这几条线。</li>
     </ul>
-    <h3>按这里算的数，和鉴定结果可能差很多</h3>
+    </details>
+    <details class="fold"><summary>为什么和鉴定结果可能差很多</summary>
     <ul class="law">
       <li>鉴定按 GA/T 953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7 mm 硬弹测，结果可能比用水弹高很多。</li>
       <li>同一把枪多次鉴定能差一倍：<a href="https://www.thepaper.cn/newsDetail_forward_26224677" rel="noopener" target="_blank">甘肃武威水弹枪案</a>里同一支枪测出过 2.38 到 4.61 J/cm²。</li>
       <li>测速器自带的 J/cm² 默认按 6 mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
-      <li>这里只按公式算数，不是法律意见。</li>
     </ul>
-  </section>
-
-  <section class="card notes" style="margin-top:16px" aria-labelledby="how-title">
-    <h2 id="how-title">射速是怎么算的</h2>
-    <ol>
-      <li>扇齿转一圈打一发（双扇齿两发）。齿比 18.72:1 就是马达转 18.72 圈、扇齿转一圈。所以 <b>空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60</b>。</li>
-      <li>马达转速和电压基本成正比：按 11.1V 标 40K 的马达，接 7.4V 空载约 26.7K。</li>
-      <li><b>估算射速 = 空载射速 × 带载系数，带载系数 = 1.10 − 负载项</b>。1.10 主要来自电量充足时电池比标称电压高（3 节锂电满电 12.6V，比 11.1V 高 13.5%）。</li>
-      <li>负载项 = 马达系数（无刷 0.14，有刷 0.27）× (18.72 ÷ 齿比) × 弹簧项 × 切齿项 × 电池项（航模锂电 1，18650、镍氢 1.3）× (11.1 ÷ 电池电压) 的 0.25 次方。弹簧项 = (弹簧 M 数 ÷ 95) 的平方（有刷用 1.5 次方）；切齿项 = 1 − 0.15 × 切掉的齿数。齿比越偏高速、弹簧越硬、电池越差、电压越低，负载项越大。有刷的马达系数约是无刷的两倍，这是多数情况，好的有刷马达也能接近无刷。</li>
-    </ol>
-    <h3>这些系数从哪来</h3>
-    <p>用 40 组公开数据做最小二乘拟合（无刷 26 组、有刷 14 组），对数误差约 ±9%。40 组里注明测量方式（测速器、录音、对照实验）的约四分之一，5 组是厂家或商家标称，其余没说怎么测；约三分之一的电池电压或标称电压是按常见情况补的。电池系数 1.3 和弹簧的平方关系是按少量对比数据设定的，不是拟合出来的。拟合用的实测约九成落在页面给的常见范围内。</p>
-    <p>同样 11.1V 航模锂电、18:1 不切齿、M90 左右的弹簧，本页无刷的带载系数约 0.97，有刷约 0.85。水弹 18:1 不切齿的实测多在 0.87–0.94，所以这种配置本页可能偏高几个百分点；16:1 反过来，实测常比本页快 5%–10%。同一把枪 7.4V 换 11.1V，实测射速多在 1.5 倍上下（1.2–1.75 都有），本页算出来约 1.5–1.55 倍。</p>
-    <h3>算不准的地方</h3>
-    <ul>
-      <li>转速标法：国产水弹马达多按 11.1V 空载标，但个体差 ±10% 很常见，杂牌可能虚标；进口 BB 马达有的按 8.4V 标，有的不写。标称电压选错一档，结果差三分之一到一半。</li>
-      <li>电量：满电时最快，电量下去会慢一截。本页按电量充足算，范围下限大致对应电量一般或电池偏弱。</li>
-      <li>火控：装了火控并设了射速上限、或带软启动的，以火控为准。</li>
-      <li>供弹：水弹还受弹匣和推嘴限制。约 30 发/秒以上很多原装弹匣会供不上，40 发/秒以上一般要压力弹匣，波箱转得再快也会空打。</li>
-      <li>装配：齿轮垫片、润滑、气密、线材都会影响。想要准，就实测一次，填到“实测校准”。</li>
-    </ul>
-    <h3>主要参考</h3>
-    <ul class="refs">
-      <li><a href="https://bbs.sdgun.com.cn/thread-2583848-1-1.html" rel="noopener" target="_blank">SDGun：速凌入门无刷 28000，13:1 / 16:1 / 18:1 和 M100–M160 弹簧对照实测</a></li>
-      <li><a href="http://bbs.sdgun.com.cn/forum.php?mod=viewthread&amp;page=1&amp;tid=1175204" rel="noopener" target="_blank">SDGun：速凌超薄无刷 43000 + 18:1 + M90，测速器 34–35 发/秒</a></li>
-      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-1646162.html" rel="noopener" target="_blank">SDGun：双扇齿 9:1 实测（34000–60000 转）</a></li>
-      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-1992556.html" rel="noopener" target="_blank">SDGun：AK105、司马 M4 原装与换齿后 7.4V / 11.1V 实测</a></li>
-      <li><a href="http://bbs.sdgun.com.cn/archiver/tid-3796342.html" rel="noopener" target="_blank">SDGun：40000 + 18:1 跑 32 发/秒，加延时器和压力匣才供得上弹</a></li>
-      <li><a href="https://www.airsoftmotor.com/airsoft-motor/n52-460-high-speed-motor.html" rel="noopener" target="_blank">驰海 N52-460 参数（11.1V / 7.4V 转速和厂家标的射速）</a></li>
-      <li><a href="https://www.chaolimotor.com/products_details/1186408796181749760.html" rel="noopener" target="_blank">超力马达参数表（按 11.1V 空载标）</a></li>
-      <li><a href="https://airsoft-forums.uk/goto/post?id=150765" rel="noopener" target="_blank">airsoft-forums.uk：四款有刷马达在同一把水弹里的录音实测</a></li>
-      <li><a href="https://www.airsoftsociety.com/threads/t238-brushless-motor-review.167246/page-2" rel="noopener" target="_blank">airsoftsociety：T238 无刷 33K，7.4V / 11.1V 实测</a></li>
-      <li><a href="https://airsoftstation.com/airsoft-station-blog/brushless-motor-rpm-guide-for-airsoft-aegs/" rel="noopener" target="_blank">Airsoft Station：无刷马达带载转速测试（7.4V / 9.6V / 11.1V）</a></li>
-    </ul>
+    </details>
   </section>
 
   <footer>估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。<br>改装别追求初速：国内枪口比动能达到 1.8 J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</footer>
@@ -965,10 +1040,10 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     var z = zoneOf(r.e), zH = auto ? zoneOf(rH.e) : z, zMax = Math.max(z, zH);
 
     $('e-val').textContent = fmtE(r.e);
-    $('e-meta').innerHTML = '动能 <b>' + nf2.format(r.ke) + '</b> J · 每颗 <b>' + nfMass.format(s.m) + '</b> g' + (auto ? '（按水的密度）' : '') +
-      ' · 截面积 ' + nf3.format(r.area) + ' cm²' + (s.unit === 'fps' ? ' · 合 ' + nf1.format(s.v) + ' m/s' : '');
+    $('e-meta').innerHTML = '动能 <b>' + nf2.format(r.ke) + '</b>\u00a0J · 每颗 <b>' + nfMass.format(s.m) + '</b>\u00a0g' + (auto ? '（按水的密度）' : '') +
+      ' · 截面积 ' + nf3.format(r.area) + '\u00a0cm²' + (s.unit === 'fps' ? ' · 合 ' + nf1.format(s.v) + ' m/s' : '');
     $('e-heavy').hidden = !auto;
-    if (auto) $('e-heavy').innerHTML = '水弹偏重一成时（每颗 ' + nfMass.format(mH) + ' g）：<b>' + fmtE(rH.e) + '</b> J/cm²';
+    if (auto) $('e-heavy').innerHTML = '水弹偏重一成时（每颗 ' + nfMass.format(mH) + '\u00a0g）：<b>' + fmtE(rH.e) + '</b>\u00a0J/cm²';
 
     var massNote = '';
     if (!auto) {
@@ -1253,6 +1328,27 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
   }
   form.addEventListener('focusin', function (ev) { if (ev.target.type === 'text') { typing = true; syncDock(); } });
   form.addEventListener('focusout', function (ev) { if (ev.target.type === 'text') { typing = false; syncDock(); } });
+
+  /* 顶栏：滚到哪一部分就高亮哪个 */
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        var id = en.target.id;
+        $('nav-rof').classList.toggle('on', id === 'rof');
+        $('nav-energy').classList.toggle('on', id === 'energy');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' }).observe($('rof'));
+  }
+  if ('IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      entries.forEach(function (en) {
+        if (!en.isIntersecting) return;
+        $('nav-rof').classList.remove('on');
+        $('nav-energy').classList.add('on');
+      });
+    }, { rootMargin: '-45% 0px -50% 0px' }).observe($('energy'));
+  }
 
   applyUrl();
   render();
