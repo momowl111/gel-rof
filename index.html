@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>水弹射速计算器</title>
-<meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发。系数按公开实测数据拟合。">
+<title>水弹射速、比动能计算器</title>
+<meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发；按初速算水弹的枪口比动能。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231f3a5f'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <style>
 :root{
@@ -69,7 +69,39 @@ details.more>summary::-webkit-details-marker{display:none}
 details.more>summary::before{content:"＋ "}
 details.more[open]>summary::before{content:"－ "}
 details.more .inner{margin-top:16px}
-.result .eyebrow{color:var(--muted);font-size:14px;font-weight:400;margin:0}
+.eyebrow{color:var(--muted);font-size:14px;font-weight:400;margin:0}
+header .jump{margin-top:4px;font-size:14px}
+.egrid{display:grid;gap:16px;margin-top:14px}
+@media (min-width:900px){.egrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
+.eresult{border:1px solid var(--line);border-radius:var(--radius);padding:16px 16px 18px;background:var(--panel)}
+.eresult .big .num{font-size:52px}
+.seg.unit{margin-top:8px;max-width:240px}
+#ed-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (min-width:560px){#ed-seg{grid-template-columns:repeat(6,minmax(0,1fr))}}
+.e2{margin:4px 0 0;font-size:14px;color:var(--ink)}
+.e2 b{font-variant-numeric:tabular-nums}
+.ebar{position:relative;height:10px;border-radius:999px;margin:18px 8px 32px;background:linear-gradient(90deg,#dbe5f0 0 6.4%,#f5dcb9 6.4% 72%,#f1c4be 72% 100%)}
+.ebar .tick{position:absolute;top:-5px;width:2px;height:20px;margin-left:-1px;background:var(--muted)}
+.ebar .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ebar .dot{position:absolute;top:50%;width:20px;height:20px;border-radius:50%;background:var(--navy);border:3px solid #fff;box-shadow:0 0 0 1px var(--navy);transform:translate(-50%,-50%)}
+.ezone{margin:0;font-weight:600;line-height:1.55}
+.ezone.z0{color:var(--navy)}
+.ezone.z1{color:var(--warn)}
+.ezone.z2{color:var(--err)}
+td.hot{color:var(--err);font-weight:600}
+.law{margin:6px 0 0;padding-left:1.3em}
+.law li{margin:6px 0}
+#eform,.eresult{min-width:0}
+.eresult .eyebrow{margin:0;font-size:14px}
+.ebar .tick.t1 span{left:-2px;transform:none}
+.ebar .dot.heavy{width:14px;height:14px;border:2px solid var(--err);background:#fff;box-shadow:none}
+.ewarn{margin:6px 0 0;color:var(--warn);font-size:13.5px;line-height:1.55}
+.linkbtn{border:0;background:none;padding:0;color:var(--navy-2);text-decoration:underline;font:inherit;cursor:pointer}
+.e-inline{margin:6px 0 0;font-weight:600;font-size:15px;color:var(--navy)}
+.e-inline:empty{display:none}
+.e-inline.z1{color:var(--warn)}
+.e-inline.z2{color:var(--err)}
+@media (min-width:900px){.e-inline{display:none}}
 .big{display:flex;align-items:baseline;gap:6px;color:var(--navy);margin:4px 0 6px;flex-wrap:wrap}
 .big .num{font-size:60px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .big .approx,.big .u{font-size:18px;font-weight:600}
@@ -105,6 +137,7 @@ tbody th{font-weight:600}
 tbody th small{display:block;font-weight:400;color:var(--muted);font-size:12px}
 td.weak{color:var(--muted)}
 td.cur,td.cur.weak{background:var(--navy-soft);color:var(--navy);font-weight:700;box-shadow:inset 0 0 0 2px var(--navy)}
+td.cur.hot{color:var(--err);box-shadow:inset 0 0 0 2px var(--err)}
 .notes ol,.notes ul{margin:6px 0 0;padding-left:1.3em}
 .notes li{margin:4px 0}
 .notes p{margin:6px 0 0}
@@ -122,8 +155,9 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
 <body>
 <div class="wrap">
   <header>
-    <h1>水弹射速计算器</h1>
+    <h1>水弹射速、比动能计算器</h1>
     <p>填马达转速、齿比、电池和有刷/无刷，估算每秒能打多少发。</p>
+    <p class="jump"><a href="#energy">按初速算比动能 ↓</a></p>
   </header>
 
   <div class="layout">
@@ -253,8 +287,95 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     <p class="hint" id="matrix-foot"></p>
   </section>
 
+  <section class="card" id="energy" style="margin-top:16px" aria-labelledby="energy-title">
+    <h2 id="energy-title">按初速算比动能</h2>
+    <p class="hint">枪口比动能 = 每发水弹的动能 ÷ 水弹的横截面积，单位 J/cm²。它和射速无关，只看初速和水弹有多重、多大。</p>
+    <div class="egrid">
+      <form id="eform" autocomplete="off" novalidate>
+        <div class="field">
+          <label class="label" for="ev">初速</label>
+          <div class="inputwrap" id="ev-wrap"><input id="ev" type="text" inputmode="decimal" value="70" placeholder="如 70" aria-describedby="ev-err ev-warn ev-hint"><span class="suffix" id="ev-unit-label">m/s</span></div>
+          <p class="e-inline" id="e-inline" aria-hidden="true"></p>
+          <div class="seg unit" role="radiogroup" aria-label="初速单位">
+            <label><input type="radio" name="evu" value="ms" checked><span>m/s</span></label>
+            <label><input type="radio" name="evu" value="fps"><span>fps</span></label>
+          </div>
+          <div class="chips" id="ev-chips">
+            <button type="button" data-v="60">60<span class="sr-only"> m/s</span></button>
+            <button type="button" data-v="65">65<span class="sr-only"> m/s</span></button>
+            <button type="button" data-v="70">70<span class="sr-only"> m/s</span></button>
+            <button type="button" data-v="75">75<span class="sr-only"> m/s</span></button>
+            <button type="button" data-v="80">80<span class="sr-only"> m/s</span></button>
+            <button type="button" data-v="85">85<span class="sr-only"> m/s</span></button>
+          </div>
+          <p class="err" id="ev-err" hidden></p>
+          <p class="ewarn" id="ev-warn" hidden><span id="ev-warn-text"></span> <button type="button" class="linkbtn" id="ev-warn-btn"></button></p>
+          <p class="hint" id="ev-hint">填测速器的跑分（显示 fps 的选 fps）。鉴定按离枪口 30 cm 处、每组 3 发里最快的一发算，所以填你测到最快的那一发，不要填平均值。</p>
+        </div>
+        <div class="field" role="radiogroup" aria-labelledby="ed-label" aria-describedby="ed-hint">
+          <div class="label" id="ed-label">水弹直径（mm）</div>
+          <div class="seg grid" id="ed-seg">
+            <label><input type="radio" name="ed" value="7"><span>7.0</span></label>
+            <label><input type="radio" name="ed" value="7.2"><span>7.2</span></label>
+            <label><input type="radio" name="ed" value="7.3" checked><span>7.3</span></label>
+            <label><input type="radio" name="ed" value="7.5"><span>7.5</span></label>
+            <label><input type="radio" name="ed" value="8"><span>8.0</span></label>
+            <label><input type="radio" name="ed" value="custom"><span>其他</span></label>
+          </div>
+          <div class="inputwrap small custom" id="ed-custom-wrap" hidden><input id="ed-custom" type="text" inputmode="decimal" placeholder="如 7.4" aria-label="水弹直径" aria-describedby="ed-err"><span class="suffix">mm</span></div>
+          <p class="err" id="ed-err" hidden></p>
+          <p class="hint" id="ed-hint">不清楚就选 7.3（国产主流 7.2–7.3，泡久了约 7.5）。要量就用卡尺轻夹几颗取平均，别夹扁。水弹比枪管内径大、会被挤小的，选“我称过”填实际重量，直径填内径。</p>
+        </div>
+        <div class="field" role="radiogroup" aria-labelledby="em-label" aria-describedby="em-hint">
+          <div class="label" id="em-label">每颗重量</div>
+          <div class="seg">
+            <label><input type="radio" name="emm" value="auto" checked><span>按直径估算</span></label>
+            <label><input type="radio" name="emm" value="measured"><span>我称过</span></label>
+          </div>
+          <div class="inputwrap small custom" id="em-wrap" hidden><input id="em" type="text" inputmode="decimal" placeholder="如 0.21" aria-label="每颗水弹重量" aria-describedby="em-err"><span class="suffix">g/颗</span></div>
+          <p class="err" id="em-err" hidden></p>
+          <p class="hint" id="em-hint"></p>
+        </div>
+      </form>
+      <div class="eresult" id="eresult">
+        <h3 class="eyebrow">枪口比动能</h3>
+        <div class="big"><span class="num" id="e-val">--</span><span class="u">J/cm²</span></div>
+        <p class="meta" id="e-meta">&nbsp;</p>
+        <p class="e2" id="e-heavy" hidden></p>
+        <p class="ewarn" id="e-mass-note" hidden></p>
+        <div class="ebar" aria-hidden="true">
+          <div class="tick t1" style="left:6.4%"><span>0.16 玩具枪上限</span></div>
+          <div class="tick t2" style="left:72%"><span>1.8 枪支线</span></div>
+          <div class="dot heavy" id="e-dot-h" hidden></div>
+          <div class="dot" id="e-dot"></div>
+        </div>
+        <p class="ezone" id="e-zone">&nbsp;</p>
+        <p class="note" id="e-rev">&nbsp;</p>
+        <div class="actions"><button type="button" class="btn" id="eshare">复制比动能这组参数的链接</button><span class="status" id="eshare-status" role="status"></span></div>
+      </div>
+    </div>
+    <h3>同一颗水弹，不同初速</h3>
+    <p class="hint">单位 J/cm²。蓝框是你填的初速，红字是达到 1.8 的。</p>
+    <div class="table-wrap"><table id="etable"></table></div>
+    <h3>0.16 和 1.8 这两个数</h3>
+    <ul class="law">
+      <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30 cm 处的速度算（GA/T 718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
+      <li><b>≥ 1.8 J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
+      <li><b>0.16–1.8 J/cm²（两端都不含）：</b><a href="http://www.gd.gov.cn/zwgk/wjk/zcfgk/content/post_2719950.html" rel="noopener" target="_blank">公安部《仿真枪认定标准》</a>（公通字〔2008〕8 号）第一条第 1 项：符合枪支构成要件、比动能在这个区间的，可以认定为仿真枪。第 2、3 项看外形、颜色、机构材质和长度，跟比动能无关；三项中符合任何一项，都可以认定为仿真枪。制造、销售仿真枪违法。</li>
+      <li><b>≤ 0.16 J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16 J/cm²，外形、颜色也不得与制式枪支相同或相似；GB 6675.2—2025 对动能超过 0.08 J 的弹射玩具也限 1600 J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
+      <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T 26701），不改变上面这几条线。</li>
+    </ul>
+    <h3>按这里算的数，和鉴定结果可能差很多</h3>
+    <ul class="law">
+      <li>鉴定按 GA/T 953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7 mm 硬弹测，结果可能比用水弹高很多。</li>
+      <li>同一把枪多次鉴定能差一倍：<a href="https://www.thepaper.cn/newsDetail_forward_26224677" rel="noopener" target="_blank">甘肃武威水弹枪案</a>里同一支枪测出过 2.38 到 4.61 J/cm²。</li>
+      <li>测速器自带的 J/cm² 默认按 6 mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
+      <li>这里只按公式算数，不是法律意见。</li>
+    </ul>
+  </section>
+
   <section class="card notes" style="margin-top:16px" aria-labelledby="how-title">
-    <h2 id="how-title">怎么算的</h2>
+    <h2 id="how-title">射速是怎么算的</h2>
     <ol>
       <li>扇齿转一圈打一发（双扇齿两发）。齿比 18.72:1 就是马达转 18.72 圈、扇齿转一圈。所以 <b>空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60</b>。</li>
       <li>马达转速和电压基本成正比：按 11.1V 标 40K 的马达，接 7.4V 空载约 26.7K。</li>
@@ -347,7 +468,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     return s.trim().replace(/\s+/g, '');
   }
   function parseNum(s) {
-    s = norm(s).replace(/(v|伏)$/i, '');
+    s = norm(s).replace(/。/g, '.').replace(/(v|伏)$/i, '');
     if (/^\d+,\d+$/.test(s)) s = s.replace(',', '.');   // 9,5 当作 9.5
     if (!/^\d*\.?\d+$/.test(s)) return NaN;
     return parseFloat(s);
@@ -595,7 +716,7 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
       $('dock-main').textContent = '--';
       $('dock-sub').textContent = shown ? '有一项没填对' : '填好后显示';
       $('meas-anchor').hidden = true;
-      document.title = '水弹射速计算器';
+      document.title = '水弹射速、比动能计算器';
       announce('');
       return;
     }
@@ -679,9 +800,9 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     $('dock-main').innerHTML = r.stall ? '带不动' : '约 <b>' + fmtRps(r.mid) + '</b> 发/秒';
     $('dock-sub').textContent = r.stall ? '' : (r.anchor ? '实测值' : '范围 ' + fmtRps(r.lo) + '–' + fmtRps(r.hi)) + ' · 空载 ' + nf1.format(r.theo);
 
-    document.title = (r.stall ? '带不动' : '约 ' + fmtRps(r.mid) + ' 发/秒') + '：' + fmtV(st.rpm / 1000) + 'K ' + MOTOR_NAME[st.mt] + ' ' + gearName(st.gr, st.dsg) + ' ' + fmtV(st.vb) + 'V｜水弹射速计算器';
+    document.title = (r.stall ? '带不动' : '约 ' + fmtRps(r.mid) + ' 发/秒') + '：' + fmtV(st.rpm / 1000) + 'K ' + MOTOR_NAME[st.mt] + ' ' + gearName(st.gr, st.dsg) + ' ' + fmtV(st.vb) + 'V｜水弹射速、比动能计算器';
     announce(r.stall ? '这个组合马达可能带不动。' : '估算约 ' + fmtRps(r.mid) + ' 发每秒' + (r.anchor ? '。' : '，常见范围 ' + fmtRps(r.lo) + ' 到 ' + fmtRps(r.hi) + '。') + (w.length ? '有 ' + w.length + ' 条提示。' : ''));
-    scheduleUrl(st);
+    scheduleUrl();
   }
 
   function renderMatrix(st, cal) {
@@ -716,9 +837,205 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     $('matrix-foot').textContent = foot.join(' ');
   }
 
+  /* ===== 比动能（GA/T 718—2007：e = ½mv² ÷ 弹丸最大横截面积）=====
+     不称重时按球体估算 m = 密度 × π d³ / 6：密度 1.0（水）为主，另给 1.1（偏重一成，称重加卡尺量的常见情况）*/
+  var ENERGY = {
+    rho: 1.0, rhoHeavy: 1.1,           // g/cm³
+    vDefault: 70, dDefault: '7.3',
+    low: 0.16, high: 1.8,              // J/cm²：仿真枪下限（不含）、枪支认定线（含）
+    scaleMax: 2.5,                     // 刻度条右端
+    table: [50, 55, 60, 65, 70, 75, 80, 85, 90, 95]
+  };
+  var FPS = 0.3048;
+  var nf3 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 3, maximumFractionDigits: 3 });
+  var nfMass = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+  var eTouched = {};
+  var evConv = null;                   // 上次换单位前后的值，来回切换时还原
+
+  function ballArea(d) { var r = d / 20; return Math.PI * r * r; }                                         // cm²（d 单位 mm）
+  function ballMass(d, rho) { var r = d / 20; return (rho || ENERGY.rho) * 4 / 3 * Math.PI * r * r * r; }  // g
+  function zoneOf(e) { return e >= ENERGY.high ? 2 : (e > ENERGY.low ? 1 : 0); }
+  // 靠近 0.16、1.8 时多显示一位，并且不让四舍五入跨过线
+  function fmtE(e) {
+    if (Math.abs(e - ENERGY.high) >= 0.01 && Math.abs(e - ENERGY.low) >= 0.01) return nf2.format(e);
+    var s = nf3.format(e);
+    if (e < ENERGY.high && s === nf3.format(ENERGY.high)) s = nf3.format(ENERGY.high - 0.001);
+    if (e > ENERGY.low && s === nf3.format(ENERGY.low)) s = nf3.format(ENERGY.low + 0.001);
+    return s;
+  }
+  function fmtP(v, n) { var k = Math.pow(10, n); return String(Math.round(v * k) / k); }
+  function floor1(v) { return nf1.format(Math.floor(v * 10) / 10); }                // 门槛速度往下取，宁可说早
+  function eCalc(v, d, m) { var ke = 0.5 * (m / 1000) * v * v; return { ke: ke, area: ballArea(d), e: ke / ballArea(d) }; }
+  function vFor(e, d, m) { return Math.sqrt(2 * e * ballArea(d) / (m / 1000)); }
+  function pct(e) { return (Math.min(e / ENERGY.scaleMax, 1) * 100) + '%'; }
+
+  function eRead() {
+    var s = {};
+    s.unit = radioVal('evu');
+    s.vRaw = $('ev').value;
+    s.vIn = parseNum(s.vRaw);
+    s.v = s.unit === 'fps' ? s.vIn * FPS : s.vIn;
+    s.dSel = radioVal('ed');
+    s.dRaw = $('ed-custom').value;
+    s.d = s.dSel === 'custom' ? parseNum(norm(s.dRaw).replace(/(mm|毫米)$/i, '')) : parseFloat(s.dSel);
+    s.mMode = radioVal('emm');
+    s.mRaw = $('em').value;
+    s.mMeas = parseNum(norm(s.mRaw).replace(/(g|克)$/i, ''));
+    s.m = s.mMode === 'measured' ? s.mMeas : (s.d > 0 ? ballMass(s.d) : NaN);
+    return s;
+  }
+  function eValidate(s) {
+    var e = {};
+    if (!(s.v >= 10 && s.v <= 200)) {
+      if (norm(s.vRaw) === '') e.ev = '填初速，如 70。';
+      else if (isNaN(s.vIn)) e.ev = '填数字就行，如 70。';
+      else e.ev = s.unit === 'fps' ? '初速一般在 100 到 490 fps 之间，检查一下单位。' : '初速一般在 30 到 150 m/s 之间，检查一下单位。';
+    }
+    if (s.dSel === 'custom' && !(s.d >= 4 && s.d <= 12)) {
+      e.ed = norm(s.dRaw) === '' ? '填水弹直径，如 7.4。' : (isNaN(s.d) ? '填数字就行，如 7.4。' : '直径一般在 6 到 9 mm 之间，检查一下。');
+    }
+    if (s.mMode === 'measured' && !(s.mMeas >= 0.05 && s.mMeas <= 1.5)) {
+      e.em = norm(s.mRaw) === '' ? '填每颗重量，如 0.21。' : (isNaN(s.mMeas) ? '填数字就行，如 0.21。' : '每颗一般在 0.1 到 0.4 g 之间；称的是总重的话，要除以颗数。');
+    }
+    return e;
+  }
+
+  var ZT = [
+    '不超过 0.16 J/cm²：没超过玩具枪的比动能上限。但外形、机构或长度像真枪的，仍可能被认定为仿真枪。',
+    '在 0.16 和 1.8 J/cm² 之间（两端都不含）：落在《仿真枪认定标准》第 1 项的比动能区间，按这一项就可能被认定为仿真枪。',
+    '达到 1.8 J/cm²（含 1.8）：按公安部的鉴定规定，应认定为枪支；两支以上就可能构成犯罪。'
+  ];
+  var ZSHORT = ['不超过 0.16', '在 0.16 和 1.8 之间', '达到 1.8'];
+
+  function renderEnergy(speak) {
+    var s = eRead(), e = eValidate(s);
+    $('ed-custom-wrap').hidden = s.dSel !== 'custom';
+    $('em-wrap').hidden = s.mMode !== 'measured';
+    $('ev-unit-label').textContent = s.unit === 'fps' ? 'fps' : 'm/s';
+    $('ev-chips').hidden = s.unit === 'fps';
+    var chips = $('ev-chips').querySelectorAll('button');
+    for (var i = 0; i < chips.length; i++) chips[i].setAttribute('aria-pressed', String(s.unit === 'ms' && near(parseFloat(chips[i].getAttribute('data-v')), s.vIn)));
+    var dOk = s.d >= 4 && s.d <= 12;
+    $('em-hint').textContent = s.mMode === 'measured'
+      ? '填每颗的重量：称总重的话除以颗数，先吸干表面的水。直径也要选对：选小 0.1 mm，结果约高 3%。“8 kg 磨砂”这类数字是抗压值，不是重量。'
+      : '按水的密度估算' + (dOk ? '：' + fmtV(s.d) + ' mm 一颗约 ' + nf2.format(ballMass(s.d)) + ' g' : '') + '。软水弹用卡尺容易量小，估出来常偏轻，所以另给一个偏重一成的结果。用加重弹、加硬弹的一定要称：有商家标一颗 0.23–0.28 g（7.2–7.3 mm），到 1.8 J/cm² 的初速可能只有 73–80 m/s。想更准：称 50 颗泡好、吸干表面水的水弹，总重除以 50。';
+
+    /* 单位像是选错了：只提示，不拦着；按钮只换单位、不换算数字 */
+    var warn = '', warnBtn = '', warnUnit = '';
+    if (s.vIn > 0) {
+      if (s.unit === 'ms' && s.vIn > 120) { warn = '水弹很少超过 120 m/s，测速器显示的是 fps 吗？'; warnBtn = '按 ' + fmtV(s.vIn) + ' fps 算'; warnUnit = 'fps'; }
+      else if (s.unit === 'fps' && s.vIn < 100) { warn = fmtV(s.vIn) + ' fps 只有 ' + nf1.format(s.vIn * FPS) + ' m/s，像是 m/s 的读数。'; warnBtn = '按 ' + fmtV(s.vIn) + ' m/s 算'; warnUnit = 'ms'; }
+    }
+    $('ev-warn').hidden = !warn;
+    $('ev-warn-text').textContent = warn;
+    $('ev-warn-btn').textContent = warnBtn;
+    $('ev-warn-btn').setAttribute('data-unit', warnUnit);
+
+    var shown = false;
+    [['ev', 'ev', 'ev-wrap'], ['ed', 'ed-custom', 'ed-custom-wrap'], ['em', 'em', 'em-wrap']].forEach(function (f) {
+      var vis = !!e[f[0]] && !!eTouched[f[1]], el = $(f[0] + '-err');
+      el.hidden = !vis; el.textContent = vis ? e[f[0]] : '';
+      $(f[2]).classList.toggle('bad', vis);
+      $(f[1]).setAttribute('aria-invalid', vis ? 'true' : 'false');
+      if (vis) shown = true;
+    });
+
+    var zone = $('e-zone'), inl = $('e-inline');
+    if (e.ev || e.ed || e.em) {
+      $('e-val').textContent = '--';
+      $('e-meta').innerHTML = '&nbsp;';
+      $('e-heavy').hidden = true;
+      $('e-mass-note').hidden = true;
+      $('e-dot').hidden = true;
+      $('e-dot-h').hidden = true;
+      zone.className = 'ezone';
+      zone.textContent = shown ? '有一项没填对，看标红的地方。' : '填好后显示。';
+      inl.className = 'e-inline';
+      inl.textContent = '';
+      $('e-rev').innerHTML = '&nbsp;';
+      $('etable').innerHTML = '';
+      if (speak) announce(shown ? '比动能：有一项没填对。' : '');
+      return;
+    }
+
+    var auto = s.mMode !== 'measured';
+    var r = eCalc(s.v, s.d, s.m);
+    var mH = auto ? ballMass(s.d, ENERGY.rhoHeavy) : s.m;
+    var rH = eCalc(s.v, s.d, mH);
+    var z = zoneOf(r.e), zH = auto ? zoneOf(rH.e) : z, zMax = Math.max(z, zH);
+
+    $('e-val').textContent = fmtE(r.e);
+    $('e-meta').innerHTML = '动能 <b>' + nf2.format(r.ke) + '</b> J · 每颗 <b>' + nfMass.format(s.m) + '</b> g' + (auto ? '（按水的密度）' : '') +
+      ' · 截面积 ' + nf3.format(r.area) + ' cm²' + (s.unit === 'fps' ? ' · 合 ' + nf1.format(s.v) + ' m/s' : '');
+    $('e-heavy').hidden = !auto;
+    if (auto) $('e-heavy').innerHTML = '水弹偏重一成时（每颗 ' + nfMass.format(mH) + ' g）：<b>' + fmtE(rH.e) + '</b> J/cm²';
+
+    var massNote = '';
+    if (!auto) {
+      var rhoEff = s.m / ballMass(s.d, 1);
+      if (rhoEff < 0.8 || rhoEff > 1.5) massNote = '按 ' + fmtV(s.d) + ' mm 算，一颗大约 ' + nf2.format(ballMass(s.d)) + ' g，你填的 ' + fmtP(s.m, 4) + ' g 差得多：称的是几颗的总重的话要除以颗数；直径也核对一下。';
+    }
+    $('e-mass-note').hidden = !massNote;
+    $('e-mass-note').textContent = massNote;
+
+    $('e-dot').hidden = false;
+    $('e-dot').style.left = pct(r.e);
+    $('e-dot-h').hidden = !auto;
+    if (auto) $('e-dot-h').style.left = pct(rH.e);
+
+    var zt = ZT[z];
+    if (zH > z) zt += '但水弹偏重一成就是 ' + fmtE(rH.e) + '，' + (zH === 2 ? '达到 1.8。' : '超过 0.16。');
+    zone.className = 'ezone z' + zMax;
+    zone.textContent = zt;
+    inl.className = 'e-inline z' + zMax;
+    inl.textContent = '= ' + fmtE(r.e) + ' J/cm²（' + ZSHORT[z] + (zH > z ? '；偏重一成时' + ZSHORT[zH] : '') + '）';
+
+    function sp(v) { return floor1(v) + ' m/s（' + nf0.format(Math.floor(v / FPS)) + ' fps）'; }
+    var vHigh = vFor(ENERGY.high, s.d, s.m), vLow = vFor(ENERGY.low, s.d, s.m), rev;
+    if (auto) {
+      rev = '这颗 ' + fmtV(s.d) + ' mm 的水弹，初速到约 ' + sp(vHigh) + '就到 1.8 J/cm²；偏重一成的约 ' + sp(vFor(ENERGY.high, s.d, mH)) +
+        '。约 ' + floor1(vLow) + ' m/s 以下不超过 0.16（偏重一成的约 ' + floor1(vFor(ENERGY.low, s.d, mH)) + ' m/s）。';
+    } else {
+      rev = '这颗水弹（' + fmtV(s.d) + ' mm、' + nfMass.format(s.m) + ' g）：初速到约 ' + sp(vHigh) + '就到 1.8 J/cm²；约 ' + floor1(vLow) + ' m/s 以下不超过 0.16。';
+    }
+    $('e-rev').textContent = rev + '初速每高 10%，比动能高 21%。';
+
+    var vs = ENERGY.table.map(function (v) { return Math.abs(v - s.v) < 0.05 ? s.v : v; });
+    if (vs.indexOf(s.v) < 0) vs.push(s.v);
+    vs.sort(function (a, b) { return a - b; });
+    function cell(x, cur) {
+      var cls = [cur ? 'cur' : '', x.e >= ENERGY.high ? 'hot' : ''].join(' ').trim();
+      return '<td' + (cls ? ' class="' + cls + '"' : '') + '>' + fmtE(x.e) + '</td>';
+    }
+    var rows = vs.map(function (v) {
+      var cur = v === s.v;
+      var head = '<tr><th>' + (Math.round(v * 10) / 10) + '</th><td>' + nf0.format(v / FPS) + '</td>';
+      return auto
+        ? head + cell(eCalc(v, s.d, s.m), cur) + cell(eCalc(v, s.d, mH), false) + '</tr>'
+        : head + '<td>' + nf2.format(eCalc(v, s.d, s.m).ke) + '</td>' + cell(eCalc(v, s.d, s.m), cur) + '</tr>';
+    }).join('');
+    $('etable').innerHTML = (auto
+      ? '<thead><tr><th>初速 m/s</th><th>fps</th><th>比动能<br>按水的密度</th><th>比动能<br>偏重一成</th></tr></thead>'
+      : '<thead><tr><th>初速 m/s</th><th>fps</th><th>动能 J</th><th>比动能</th></tr></thead>') + '<tbody>' + rows + '</tbody>';
+
+    if (speak) announce('比动能 ' + fmtE(r.e) + ' 焦耳每平方厘米，' + ZSHORT[z] + (zH > z ? '；水弹偏重一成时' + ZSHORT[zH] : '') + '。');
+  }
+
   /* ----- 链接参数 ----- */
-  function buildParams(st) {
+  function buildParams() {
     var p = new URLSearchParams();
+    var st = readState(), e = validate(st);
+    if (!(e.rpm || e.vr || e.gr || e.vb)) rofParams(p, st);
+    var s = eRead(), ee = eValidate(s);
+    if (!(ee.ev || ee.ed || ee.em)) {
+      if (s.unit === 'fps' || !near(s.vIn, ENERGY.vDefault)) p.set('ev', fmtV(s.vIn));
+      if (s.unit === 'fps') p.set('evu', 'fps');
+      if (s.dSel !== ENERGY.dDefault) p.set('ed', fmtV(s.d));
+      if (s.mMode === 'measured') p.set('em', fmtP(s.mMeas, 4));
+    }
+    return p;
+  }
+  function rofParams(p, st) {
     p.set('rpm', String(Math.round(st.rpm)));
     p.set('vr', fmtV(st.vr));
     p.set('gr', fmtV(st.gr));
@@ -737,15 +1054,19 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
       if (a.sp !== st.sp) p.set('csp', a.sp);
       if (a.cut !== st.cut) p.set('ccut', String(a.cut));
     }
-    return p;
+  }
+  function shareUrl(hash) {
+    var q = buildParams().toString();
+    return new URL((q ? '?' + q : location.pathname) + (hash || ''), location.href).href;
   }
   var urlTimer = null;
-  function scheduleUrl(st) {
+  function scheduleUrl() {
     clearTimeout(urlTimer);
     urlTimer = setTimeout(function () {
-      var q = '?' + buildParams(st).toString();
+      var q = buildParams().toString();
+      q = q ? '?' + q : '';
       if (q === location.search) return;
-      try { history.replaceState(null, '', location.pathname + q); } catch (err) { /* 本地文件打开时忽略 */ }
+      try { history.replaceState(null, '', location.pathname + q + location.hash); } catch (err) { /* 本地文件打开时忽略 */ }
     }, 300);
   }
   function applyGear(gr, dsg) {
@@ -753,9 +1074,19 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     if (hit && (hit.dsg || !dsg)) { setRadio('gr', String(hit.v)); return; }
     setRadio('gr', 'custom'); $('gr-custom').value = fmtV(gr); $('gr-dsg').checked = dsg;
   }
+  function applyEnergyUrl(p) {
+    var ev = parseNum(p.get('ev'));
+    if (p.get('evu') === 'fps') setRadio('evu', 'fps');
+    if (ev > 0) $('ev').value = fmtV(ev);
+    var ed = parseNum(p.get('ed'));
+    if (ed > 0 && !setRadio('ed', fmtV(ed))) { setRadio('ed', 'custom'); $('ed-custom').value = fmtV(ed); }
+    var em = parseNum(p.get('em'));
+    if (em > 0) { setRadio('emm', 'measured'); $('em').value = fmtP(em, 4); }
+  }
   function applyUrl() {
     var p;
     try { p = new URLSearchParams(location.search); } catch (err) { return; }
+    applyEnergyUrl(p);
     if (!p.has('rpm')) return;
     var rpm = parseRpm(p.get('rpm'));
     if (rpm > 0) $('rpm').value = rpm % 1000 === 0 ? (rpm / 1000) + 'K' : String(rpm);
@@ -824,18 +1155,78 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     schedule();
   });
 
-  $('share').addEventListener('click', function () {
-    var status = $('share-status');
-    function say(t) { status.textContent = t; clearTimeout(say.t); say.t = setTimeout(function () { status.textContent = ''; }, 5000); }
-    var st = readState(), e = validate(st);
-    if (e.rpm || e.vr || e.gr || e.vb) { say('先把标红的项填好再复制。'); return; }
-    var url = new URL('?' + buildParams(st).toString(), location.href).href;
+  var sayTimers = {};
+  function copyLink(statusId, isValid, hash) {
+    var status = $(statusId);
+    function say(t) { status.textContent = t; clearTimeout(sayTimers[statusId]); sayTimers[statusId] = setTimeout(function () { status.textContent = ''; }, 5000); }
+    if (!isValid()) { say('先把标红的项填好再复制。'); return; }
+    var url = shareUrl(hash);
     function done(ok) { say(ok ? '已复制，别人打开就是这组参数。' : '复制失败：在微信里点右上角“…”选“复制链接”；在浏览器里复制地址栏。'); }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(fallbackCopy(url)); });
     } else {
       done(fallbackCopy(url));
     }
+  }
+  $('share').addEventListener('click', function () {
+    copyLink('share-status', function () { var e = validate(readState()); return !(e.rpm || e.vr || e.gr || e.vb); });
+  });
+  $('eshare').addEventListener('click', function () {
+    copyLink('eshare-status', function () { var e = eValidate(eRead()); return !(e.ev || e.ed || e.em); }, '#energy');
+  });
+
+  /* ----- 比动能事件 ----- */
+  var ePending = false;
+  function eSchedule() {
+    if (ePending) return;
+    ePending = true;
+    setTimeout(function () { ePending = false; renderEnergy(true); scheduleUrl(); }, 0);
+  }
+  var eform = $('eform');
+  eform.addEventListener('input', function (ev) {
+    if (ev.target.type === 'text') {
+      eTouched[ev.target.id] = false;
+      if (ev.target.id === 'ev') evConv = null;
+    }
+    eSchedule();
+  });
+  eform.addEventListener('change', function (ev) {
+    var t = ev.target;
+    if (t.type === 'text') eTouched[t.id] = true;
+    if (t.name === 'evu') {               // 换单位时把数字一起换算；来回切换还原原来的数
+      var cur = $('ev').value, v = parseNum(cur);
+      var oldMs = t.value === 'fps' ? v : v * FPS;          // 按换之前的单位理解成 m/s
+      if (evConv && evConv.to === cur) { $('ev').value = evConv.from; evConv = null; }
+      else if (oldMs >= 10 && oldMs <= 200) {
+        var nv = fmtV(Math.round((t.value === 'fps' ? v / FPS : v * FPS) * 10) / 10);
+        evConv = { from: cur, to: nv };
+        $('ev').value = nv;
+      } else evConv = null;                // 换之前就不合理的数（如在 m/s 下填了 280），只换单位
+    }
+    if (t.type === 'radio' && t.value === 'custom' && t.name === 'ed') setTimeout(function () { $('ed-custom').focus(); }, 0);
+    if (t.type === 'radio' && t.value === 'measured') setTimeout(function () { $('em').focus(); }, 0);
+    eSchedule();
+  });
+  eform.addEventListener('focusout', function (ev) {
+    if (ev.target.type === 'text') { eTouched[ev.target.id] = true; eSchedule(); }
+  });
+  eform.addEventListener('submit', function (ev) { ev.preventDefault(); });
+  $('ev-chips').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button');
+    if (!b) return;
+    setRadio('evu', 'ms');
+    evConv = null;
+    $('ev').value = b.getAttribute('data-v');
+    eTouched.ev = true;
+    eSchedule();
+  });
+  $('ev-warn-btn').addEventListener('click', function () {
+    var u = this.getAttribute('data-unit');
+    if (!u) return;
+    setRadio('evu', u);                    // 只换单位，不换算数字
+    evConv = null;
+    eTouched.ev = true;
+    eSchedule();
   });
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
@@ -847,20 +1238,25 @@ footer{margin-top:20px;color:var(--muted);font-size:13px;text-align:center;line-
     return ok;
   }
 
-  /* 手机上：结果数字不在视野里时，底部显示一条结果；正在输入时隐藏 */
-  var numberVisible = true, typing = false;
-  function syncDock() { $('dock').classList.toggle('hide', numberVisible || typing); }
+  /* 手机上：射速数字不在视野里时，底部显示一条结果；正在输入或在看比动能时隐藏 */
+  var numberVisible = true, typing = false, energyVisible = false;
+  function syncDock() { $('dock').classList.toggle('hide', numberVisible || typing || energyVisible); }
   if ('IntersectionObserver' in window) {
     new IntersectionObserver(function (entries) {
       numberVisible = entries[entries.length - 1].isIntersecting;
       syncDock();
     }, { threshold: 0.5 }).observe($('big'));
+    new IntersectionObserver(function (entries) {
+      energyVisible = entries[entries.length - 1].isIntersecting;
+      syncDock();
+    }, { threshold: 0 }).observe($('energy'));
   }
   form.addEventListener('focusin', function (ev) { if (ev.target.type === 'text') { typing = true; syncDock(); } });
   form.addEventListener('focusout', function (ev) { if (ev.target.type === 'text') { typing = false; syncDock(); } });
 
   applyUrl();
   render();
+  renderEnergy();
 })();
 </script>
 </body>
