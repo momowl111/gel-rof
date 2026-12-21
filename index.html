@@ -12,7 +12,7 @@
   --text:#1d1d1f; --text2:#5f5f64;
   --sep:rgba(60,60,67,.14); --field-b:rgba(60,60,67,.62);
   --blue:#0071e3; --blue-text:#005ec4; --blue-soft:rgba(0,113,227,.11); --blue-ring:rgba(0,113,227,.26);
-  --warn:#c93400; --warn-bg:rgba(255,149,0,.13);
+  --warn:#bd3200; --warn-bg:rgba(255,149,0,.13);
   --err:#d70015; --err-bg:rgba(255,59,48,.10);
   --glass:rgba(255,255,255,.62); --glass-b:rgba(255,255,255,.78);
   --shadow:0 12px 32px rgba(15,23,42,.07),0 1px 2px rgba(15,23,42,.04);
@@ -66,7 +66,7 @@ header p{margin:8px 0 0;color:var(--text2);font-size:16px;text-wrap:pretty}
 .layout{display:grid;gap:16px;margin-top:18px}
 @media (min-width:900px){
   .layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
-  .result{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto;overscroll-behavior:contain}
+  .result{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(60,60,67,.35) transparent;scrollbar-gutter:stable}
   .wrap{padding-bottom:56px}
 }
 .card{border-radius:var(--r-card);padding:20px 20px 22px;min-width:0}
@@ -111,7 +111,7 @@ section.card h3{font-size:15px;font-weight:600;margin:20px 0 6px}
 .seg small{font-weight:400;font-size:11.5px;color:var(--text2);margin-top:1px}
 .seg label:hover span{background:rgba(255,255,255,.28)}
 .seg input:checked+span{background:#fff;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--blue),0 3px 8px rgba(0,0,0,.12)}
-@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}}
+@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}td.cur{outline:2px solid Highlight;outline-offset:-3px}}
 .seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:1px}
 .seg.dim{opacity:.5}
 .seg.unit{margin-top:10px;max-width:220px}
@@ -185,10 +185,10 @@ td.cur.hot{color:var(--err);background:rgba(255,59,48,.06);box-shadow:inset 0 0 
 .ebar{position:relative;height:8px;border-radius:999px;margin:20px 10px 34px;background:linear-gradient(90deg,#cfe0f4 0 25.3%,#fbe1bc 25.3% 84.9%,#f7c8c2 84.9% 100%)}
 .ebar .tick{position:absolute;top:-5px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:rgba(60,60,67,.45)}
 .ebar .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ebar .tick.t1 span{left:-2px;transform:none}
 .ebar .dot{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--text) 0 2.5px,#fff 3px);box-shadow:0 1px 4px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.08)}
 .ebar .dot.heavy{top:-11px;width:0;height:0;background:none;border:5px solid transparent;border-top:7px solid var(--err);border-bottom:0;border-radius:0;box-shadow:none;transform:translateX(-50%)}
 #e-heavy::before{content:"";display:inline-block;margin-right:6px;vertical-align:2px;border:5px solid transparent;border-top:7px solid var(--err);border-bottom:0}
+.ebar .dot.heavy,#e-heavy::before{border-top-color:var(--text2)}
 .ezone{margin:0;font-weight:500;font-size:15px;line-height:1.55;text-wrap:pretty}
 .ezone.z0{color:var(--text)}
 .ezone.z1{color:var(--warn)}
@@ -202,15 +202,17 @@ td.cur.hot{color:var(--err);background:rgba(255,59,48,.06);box-shadow:inset 0 0 
 @media (min-width:900px){.e-inline{display:none}}
 .law{margin:6px 0 0;padding-left:1.3em}
 .law li{margin:6px 0}
-.caveat{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(118,118,128,.08);color:var(--text);font-size:13.5px}
+.caveat{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(118,118,128,.08);color:var(--text);font-size:13.5px;text-wrap:pretty}
+@media (min-width:900px){.caveat{max-width:720px}}
 
 /* 说明 */
 .notes ol,.notes ul{margin:6px 0 0;padding-left:1.3em}
 .notes li{margin:5px 0}
 .notes p{margin:6px 0 0}
 .refs{font-size:13.5px;color:var(--text2)}
-.refs a{word-break:break-all}
-footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8;text-wrap:balance}
+.refs a{word-break:normal;overflow-wrap:anywhere}
+footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8;text-wrap:balance;word-break:keep-all}
+.fl{display:block}
 
 /* 手机底部结果条 */
 .dock{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));border-radius:18px;padding:11px 18px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.74);transition:opacity .2s,transform .2s;z-index:10}
@@ -221,6 +223,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
 @media (max-width:380px){.big .num{font-size:52px}.eresult .big .num{font-size:48px}}
 /* 放大到很大或手机横屏时，顶栏和底部结果条不再占屏幕 */
 @media (max-height:480px){.topbar{position:static}.dock{display:none}}
+@media (min-width:900px) and (max-height:480px){.result{top:16px;max-height:calc(100vh - 32px)}}
 /* 放在最后，才盖得过上面顶栏、底部条自己的底色 */
 @supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.topbar,.dock{background:rgba(255,255,255,.97)}}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.card,.topbar,.dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -236,6 +239,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     </div>
   </div>
 </nav>
+<script>if ('IntersectionObserver' in window) document.querySelector('.topbar').classList.add('ready');</script>
 <div class="wrap">
   <header id="top">
     <h1>水弹射速、比动能计算器</h1>
@@ -485,23 +489,23 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     <p class="caveat"><b>这里只按公式算数，不是法律意见。</b>鉴定按离枪口 30&nbsp;cm、每组 3 发里最快的一发算，有时改用 BB 弹或硬弹测，结果可能比这里算的高很多。达到 1.8&nbsp;J/cm² 会被认定为枪支，两支以上就可能构成犯罪；制造、销售仿真枪也违法。</p>
     <details class="fold"><summary><h3 class="sumh">0.16 和 1.8 这两个数从哪来</h3></summary>
     <ul class="law">
-      <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30&nbsp;cm 处的速度算（GA/T 718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
+      <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30&nbsp;cm 处的速度算（GA/T&nbsp;718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
       <li><b>≥ 1.8&nbsp;J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
       <li><b>0.16–1.8&nbsp;J/cm²（两端都不含）：</b><a href="http://www.gd.gov.cn/zwgk/wjk/zcfgk/content/post_2719950.html" rel="noopener" target="_blank">公安部《仿真枪认定标准》</a>（公通字〔2008〕8 号）第一条第 1 项：符合枪支构成要件、比动能在这个区间的，可以认定为仿真枪。第 2、3 项看外形、颜色、机构材质和长度，跟比动能无关；三项中符合任何一项，都可以认定为仿真枪。制造、销售仿真枪违法。</li>
-      <li><b>≤ 0.16&nbsp;J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16&nbsp;J/cm²，外形、颜色也不得与制式枪支相同或相似；GB 6675.2—2025 对动能超过 0.08&nbsp;J 的弹射玩具也限 1600&nbsp;J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
-      <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T 26701），不改变上面这几条线。</li>
+      <li><b>≤ 0.16&nbsp;J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16&nbsp;J/cm²，外形、颜色也不得与制式枪支相同或相似；GB&nbsp;6675.2—2025 对动能超过 0.08&nbsp;J 的弹射玩具也限 1600&nbsp;J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
+      <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T&nbsp;26701），不改变上面这几条线。</li>
     </ul>
     </details>
     <details class="fold"><summary><h3 class="sumh">为什么和鉴定结果可能差很多</h3></summary>
     <ul class="law">
-      <li>鉴定按 GA/T 953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7&nbsp;mm 硬弹测，结果可能比用水弹高很多。</li>
+      <li>鉴定按 GA/T&nbsp;953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7&nbsp;mm 硬弹测，结果可能比用水弹高很多。</li>
       <li>同一把枪多次鉴定能差一倍：<a href="https://www.thepaper.cn/newsDetail_forward_26224677" rel="noopener" target="_blank">甘肃武威水弹枪案</a>里同一支枪测出过 2.38 到 4.61&nbsp;J/cm²。</li>
       <li>测速器自带的 J/cm² 默认按 6&nbsp;mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
     </ul>
     </details>
   </section>
 
-  <footer>估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。<br>改装别追求初速：国内枪口比动能达到 1.8&nbsp;J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</footer>
+  <footer><span class="fl">估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。</span><span class="fl">改装别追求初速：国内枪口比动能达到 1.8&nbsp;J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</span></footer>
 </div>
 
 <div class="dock hide" id="dock" aria-hidden="true"><span id="dock-main">--</span><span class="s" id="dock-sub"></span></div>
@@ -751,12 +755,12 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var gh = '按实际齿比算：18:1 是 18.72，13:1 是 13.65，16:1 各家不一，这里按 17.28（实测常快 5%–10%）。知道准确齿比选“其他”填。';
     if (st.grSel === '9.36') gh = '双扇齿每转一圈打两发，9:1 按每发 9.36 算。' + gh;
     if (st.grSel === 'custom') gh = '双扇齿、三扇齿按每发折算填（9:1 双扇齿填 9.36）。100:200、100:300 是扭力齿叫法，不是齿比。';
-    $('gr-hint').textContent = gh;
+    $('gr-hint').textContent = nb(gh);
     $('sp-seg').classList.toggle('dim', st.dsg);
     $('cut-seg').classList.toggle('dim', st.dsg);
-    $('sp-hint').textContent = st.dsg
+    $('sp-hint').textContent = nb(st.dsg
       ? '双扇齿的弹簧要硬一倍左右，弹簧和切齿两项不参与计算。'
-      : '弹簧越硬射速越低，不清楚就按 M90 算。按线径买的：1.3 mm 大约 M90–M95；原装 1.1–1.2 mm（锦明 J8 是 1.1，AK105、司马 M4 是 1.2）更软，选“M80 及以下”。';
+      : '弹簧越硬射速越低，不清楚就按 M90 算。按线径买的：1.3 mm 大约 M90–M95；原装 1.1–1.2 mm（锦明 J8 是 1.1，AK105、司马 M4 是 1.2）更软，选“M80 及以下”。');
   }
 
   function setResultText(big, nonum, range, note) {
@@ -885,7 +889,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
         w.push('接近或超过 30 发/秒：很多原装弹匣会供不上，尼龙波箱容易坏；全行程容易提前咬合，常见做法是切齿（30 发切 1 齿、35 发切 2 齿）、加延时器。');
       }
     }
-    var wHtml = w.map(function (t) { return '<li>' + t + '</li>'; }).join('');
+    var wHtml = w.map(function (t) { return '<li>' + nb(t).replace(/\u00a0/g, '&nbsp;') + '</li>'; }).join('');
     if ($('warnings').innerHTML !== wHtml) $('warnings').innerHTML = wHtml;
 
     renderMatrix(st, cal);
@@ -963,7 +967,10 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
   // 刻度按初速等比（比动能开方）：0.16 那一段才看得见，离 1.8 的距离也按初速读
   function pct(e) { return (Math.sqrt(Math.min(e / ENERGY.scaleMax, 1)) * 100) + '%'; }
   // 数字和单位之间换成不断行的空格，手机上单位不会掉到下一行
-  function nb(t) { return t.replace(/(\d) (?=(?:m\/s|fps|mm|cm²|cm|kg|g|J\/cm²|J)(?![A-Za-z]))/g, '$1\u00a0'); }
+  function nb(t) {
+    return t.replace(/([\d%])–(\d)/g, '$1\u2060–\u2060$2')
+      .replace(/(\d) (?=(?:m\/s|fps|mm|cm²|cm|kg|g|J\/cm²|J|齿|发|转)(?![A-Za-z]))/g, '$1\u00a0');
+  }
 
   function eRead() {
     var s = {};
@@ -1061,7 +1068,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var z = zoneOf(r.e), zH = auto ? zoneOf(rH.e) : z, zMax = Math.max(z, zH);
 
     $('e-val').textContent = fmtE(r.e);
-    $('e-meta').innerHTML = '<span class="nw">动能 <b>' + nf2.format(r.ke) + '</b>\u00a0J</span> · <span class="nw">每颗 <b>' + nfMass.format(s.m) + '</b>\u00a0g</span>' + (auto ? '（按水的密度）' : '') +
+    $('e-meta').innerHTML = '<span class="nw">动能 <b>' + nf2.format(r.ke) + '</b>\u00a0J</span> · <span class="nw">每颗 <b>' + nfMass.format(s.m) + '</b>\u00a0g</span>' + (auto ? '<span class="nw">（按水的密度）</span>' : '') +
       ' · <span class="nw">截面积 ' + nf3.format(r.area) + '\u00a0cm²</span>' + (s.unit === 'fps' ? ' · <span class="nw">合 ' + nf1.format(s.v) + '\u00a0m/s</span>' : '');
     $('e-heavy').hidden = !auto;
     if (auto) $('e-heavy').innerHTML = '水弹偏重一成时（每颗 ' + nfMass.format(mH) + '\u00a0g）：<b>' + fmtE(rH.e) + '</b>\u00a0J/cm²';
