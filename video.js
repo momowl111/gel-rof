@@ -14,7 +14,8 @@
     hop: 0.0005, win: 256,
     bands: 24, fLo: 150, fHi: 14000, bandMin: 190,
     diff: 0.003,                       // 和 3 毫秒前比响度
-    rpsMin: 5, rpsMax: 75, sub: 0.75, altDiff: 2.6,
+    rpsMin: 5, rpsMax: 75, sub: 0.75, subLow: 0.45, altDiff: 2.6,
+    extA: 0.8, extB: 2.5,              // 响的一段前后再多听这么久，免得手机压低音量后把后半段漏掉
     dropDb: 15,                        // 比最响处低这么多以内算“在连发”
     gap: 0.22, minLen: 0.12,           // 间隔小于 0.22 秒并成一段
     maxLen: 20, maxSegs: 8
@@ -50,12 +51,12 @@
     }
     return { db: out, step: h / sr };
   }
-  function findSegments(chs, sr) {
-    var L = level(chs, sr), db = L.db, n = db.length, sm = new Float32Array(n), i, k, hi = -200;
+  function findSegments(chs, sr, drop, L) {
+    L = L || level(chs, sr); var db = L.db, n = db.length, sm = new Float32Array(n), i, k, hi = -200;
     for (i = 0; i < n; i++) { var s = 0, m = 0; for (k = Math.max(0, i - 3); k <= Math.min(n - 1, i + 3); k++) { s += Math.pow(10, db[k] / 10); m++; } sm[i] = 10 * Math.log10(s / m); if (sm[i] > hi) hi = sm[i]; }
     var sorted = Array.prototype.slice.call(sm).sort(function (a, b) { return a - b; }), floor = sorted[Math.floor(n * 0.1)] || -110;
     if (hi < -75) return { segs: [], level: L, silent: true };
-    var thr = Math.max(hi - CFG.dropDb, floor + 0.45 * (hi - floor)), raw = [], cur = null;
+    var thr = Math.max(hi - (drop || CFG.dropDb), floor + 0.45 * (hi - floor)), raw = [], cur = null;
     for (i = 0; i < n; i++) if (sm[i] >= thr) { var t = i * L.step; if (cur && t - cur[1] <= CFG.gap) cur[1] = t + L.step; else { cur = [t, t + L.step]; raw.push(cur); } }
     var dur = chs[0].length / sr;
     var segs = raw.filter(function (q) { return q[1] - q[0] >= CFG.minLen; }).map(function (q) { return [Math.max(0, q[0] - 0.03), Math.min(dur, q[1] + 0.03)]; });
@@ -65,7 +66,7 @@
   }
 
   /* ---------- 2. 各频段的突然变响 ---------- */
-  function novelty(chs, sr, from, to) {
+  function novelty(chs, sr, from, to, coreA, coreB) {
     var len = to - from, hop = Math.max(CFG.hop, len / 18000), F = Math.floor(len / hop), two = chs.length > 1;
     var B0 = [], edges = [], b, i, k;
     for (i = 0; i <= CFG.bands; i++) edges.push(CFG.fLo * Math.pow(CFG.fHi / CFG.fLo, i / CFG.bands));
@@ -94,16 +95,18 @@
       }
       env[f] = Math.sqrt(show);
     }
+    var c0 = Math.max(0, Math.round((coreA - from) / hop)), c1 = Math.min(F, Math.round((coreB - from) / hop));
     var L = Math.max(1, Math.round(CFG.diff / hop)), eps = max * 1e-6 + 1e-12, M = [];
     for (b = 0; b < B; b++) {
       var g = E[b], m = new Float32Array(F), mean = 0, sd = 0;
       for (f = 0; f < F; f++) g[f] = Math.log10(g[f] + eps);
-      for (f = L; f < F; f++) { m[f] = g[f] - g[f - L]; mean += m[f]; }
-      mean /= F; for (f = 0; f < F; f++) sd += (m[f] - mean) * (m[f] - mean);
-      sd = Math.sqrt(sd / F) + 0.02; for (f = 0; f < F; f++) m[f] = (m[f] - mean) / sd;
+      for (f = L; f < F; f++) m[f] = g[f] - g[f - L];
+      for (f = c0; f < c1; f++) mean += m[f];
+      mean /= c1 - c0; for (f = c0; f < c1; f++) sd += (m[f] - mean) * (m[f] - mean);
+      sd = Math.sqrt(sd / (c1 - c0)) + 0.02; for (f = 0; f < F; f++) m[f] = (m[f] - mean) / sd;
       M.push(m);
     }
-    return { M: M, F: F, hop: hop, env: env };
+    return { M: M, F: F, hop: hop, env: env, c0: c0, c1: c1 };
   }
 
   /* ---------- 3. 每隔多久重复一次 ---------- */
@@ -124,9 +127,9 @@
   }
   function refine(r, i) { var a = r[i - 1], b = r[i], c = r[i + 1], d = a - 2 * b + c; return d < 0 ? i + 0.5 * (a - c) / d : i; }
   function findPeriod(nv, wantRps) {
-    var h = nv.hop, l0 = Math.max(2, Math.floor(1 / CFG.rpsMax / h)), l1 = Math.min(Math.ceil(1 / CFG.rpsMin / h), Math.floor(nv.F * 0.45));
+    var h = nv.hop, ls = Math.max(3, Math.round(0.0028 / h)), l0 = Math.max(2, Math.floor(1 / CFG.rpsMax / h)), l1 = Math.min(Math.ceil(1 / CFG.rpsMin / h), Math.floor(nv.F * 0.45));
     if (l1 <= l0 + 4) return null;
-    var r = acf(nv, l0, l1, null), best = -1, i, k;
+    var r = acf(nv, ls, l1, null), best = -1, i, k;
     if (wantRps) best = peakNear(r, 1 / wantRps / h, 0.12, l0, l1);
     else {
       for (i = l0 + 1; i < l1; i++) if (r[i] >= r[i - 1] && r[i] >= r[i + 1] && (best < 0 || r[i] > r[best])) best = i;
@@ -135,14 +138,17 @@
       for (k = 5; k >= 2; k--) { var c = peakNear(r, best / k, 0.05, l0, l1); if (c > 0 && r[c] >= CFG.sub * r[best]) { best = c; break; } }
     }
     if (best < 0) return null;
-    var hf = peakNear(r, best / 2, 0.06, l0, l1), db = peakNear(r, best * 2, 0.05, l0, l1);
-    return { P: refine(r, best), r: r[best], half: hf > 0 ? r[hf] / r[best] : 0, dbl: db > 0 ? r[best] / r[db] : 9 };
+    /* 说话、马达嗡嗡声也有规律，但它们在更短的间隔（每秒 75 次以上）上重复得更明显；连发不会 */
+    function toneOf(i) { var v = 0; for (var k = 2; k <= 8; k++) { var c = i / k; if (c >= l0 || c <= ls + 1) continue; var q = peakNear(r, c, 0.06, ls, l1); if (q > 0) v = Math.max(v, r[q] / r[i]); } return v; }
+    var out = { P: refine(r, best), r: r[best], maybe: [], tone: toneOf(best) };
+    if (!wantRps) for (k = 2; k <= 3; k++) { var h2 = peakNear(r, best / k, 0.05, l0, l1); if (h2 > 0 && r[h2] >= CFG.subLow * r[best]) out.maybe.push({ P: refine(r, h2), r: r[h2], tone: toneOf(h2) }); }
+    return out;
   }
 
   /* ---------- 4. 一发一发跟 ---------- */
   function track(nv, P) {
     var M = nv.M, F = nv.F, h = nv.hop, B = M.length, pre = Math.round(0.002 / h), post = Math.min(Math.round(0.012 / h), Math.floor(P * 0.6)), T = pre + post;
-    var z = new Float32Array(F), f, b, i, j, k, beats = null, prev = null, s = new Float32Array(F);
+    var tm = [], z = new Float32Array(F), f, b, i, j, k, beats = null, prev = null, s = new Float32Array(F);
     for (b = 0; b < B; b++) for (f = 0; f < F; f++) if (M[b][f] > 0) z[f] += M[b][f];
     var lo = Math.max(2, Math.floor(P * 0.72)), hi = Math.ceil(P * 1.38), pen = new Float32Array(hi + 1);
     for (k = lo; k <= hi; k++) { var q = Math.log(k / P); pen[k] = 110 * q * q; }
@@ -160,11 +166,11 @@
       if (prev && prev.length === beats.length && beats.every(function (x, n) { return Math.abs(x - prev[n]) <= 1; })) break;
       prev = beats; cost = 0.35 * Math.max(0, median(beats.map(function (x) { return s[x]; })));
       if (beats.length < 3) break;
-      var tm = [], n2 = 0; z = new Float32Array(F);
+      var n2 = 0; tm = []; z = new Float32Array(F);
       for (b = 0; b < B; b++) {
         var t = new Float32Array(T), c = 0, m = M[b], avg = 0;
         for (j = 0; j < beats.length; j++) { var p = beats[j] - pre; if (p < 0 || p + T >= F) continue; c++; for (k = 0; k < T; k++) t[k] += m[p + k]; }
-        if (!c) continue;
+        tm.push(t); if (!c) continue;
         for (k = 0; k < T; k++) { t[k] /= c; avg += t[k]; } avg /= T;
         for (k = 0; k < T; k++) { t[k] -= avg; n2 += t[k] * t[k]; }
         for (f = pre; f < F - post; f++) { var u = 0; for (k = 0; k < T; k++) u += m[f - pre + k] * t[k]; z[f] += u; }
@@ -172,8 +178,12 @@
     }
     /* 两头分数太低的不是击发（马达起转、回声），去掉 */
     var sc = beats.map(function (x) { return s[x]; }), med = median(sc);
-    while (beats.length > 3 && sc[0] < 0.4 * med) { beats.shift(); sc.shift(); }
-    while (beats.length > 3 && sc[sc.length - 1] < 0.4 * med) { beats.pop(); sc.pop(); }
+    var edge = Math.min(6, Math.floor(beats.length * 0.3));
+    function cutAt(k, list) { var o = 0; list.forEach(function (v) { o += v; }); return k < 0.45 * med && (k < 0.15 * med || o / list.length < 0.85 * med); }
+    for (k = edge; k > 0; k--) if (cutAt(sc[k], sc.slice(0, k))) { beats.splice(0, k + 1); sc.splice(0, k + 1); break; }        // 两头中间断了一发、外面几下又偏弱的，不是同一串
+    for (k = edge; k > 0; k--) { j = sc.length - 1 - k; if (cutAt(sc[j], sc.slice(j + 1))) { beats.length = sc.length = j; break; } }
+    while (beats.length > 3 && sc[0] < 0.5 * med) { beats.shift(); sc.shift(); }
+    while (beats.length > 3 && sc[sc.length - 1] < 0.5 * med) { beats.pop(); sc.pop(); }
     /* 声音太小的也去掉：停火后的回声里能对上样板，但响度差一大截 */
     var loud = beats.map(function (x) { var v = 0; for (var k = Math.max(0, x - pre); k < Math.min(F, x + post); k++) v = Math.max(v, nv.env[k]); return v; }), ml = median(loud);
     while (beats.length > 3 && loud[0] < 0.22 * ml) { beats.shift(); sc.shift(); loud.shift(); }
@@ -193,29 +203,62 @@
       }
       diff = nn > 0 ? dd / nn : 0;       // 约等于 1 表示单双没差别
     }
-    return { pos: fine, score: sc, med: med, alt: alt, diff: diff };
+    var zm = 0, zs = 0; for (f = 0; f < F; f++) zm += z[f]; zm /= F; for (f = 0; f < F; f++) zs += (z[f] - zm) * (z[f] - zm);
+    return { pos: fine, score: sc, med: med, alt: alt, diff: diff, tm: tm, pre: pre, T: T, zm: zm, zs: Math.sqrt(zs / F) || 1 };
   }
   function median(a) { var b = Array.prototype.slice.call(a).sort(function (x, y) { return x - y; }), n = b.length; return n ? (n % 2 ? b[n >> 1] : (b[n / 2 - 1] + b[n / 2]) / 2) : 0; }
 
+  /* 从两头接着往外数：声音变小了，只要样子还对得上就算 */
+  function extend(nv, tr, P) {
+    var M = nv.M, F = nv.F, T = tr.T, pre = tr.pre, pos = tr.pos.map(function (x) { return x + nv.c0; }), before = [], after = [];
+    if (tr.tm.length !== M.length) return { pos: pos, before: 0, after: 0 };
+    function z(f) { if (f < pre || f + T - pre >= F) return -9; var s = 0; for (var b = 0; b < M.length; b++) { var m = M[b], t = tr.tm[b]; for (var k = 0; k < T; k++) s += m[f - pre + k] * t[k]; } return (s - tr.zm) / tr.zs; }
+    function loud(f) { var v = 0; for (var k = Math.max(0, Math.round(f) - pre); k < Math.min(F, f + T - pre); k++) v = Math.max(v, nv.env[k]); return v; }
+    [-1, 1].forEach(function (dir) {
+      var list = dir < 0 ? pos.slice(0, 5) : pos.slice(-5).reverse(), at = list[0], p = list.length > 2 ? Math.abs(list[0] - list[list.length - 1]) / (list.length - 1) : P, ref = median(list.map(loud));
+      for (var g = 0; g < 400; g++) {
+        var best = -9, bi = -1, c = at + dir * p, w = Math.max(3, Math.round(p * 0.1)), vals = [];
+        for (var f = Math.round(c) - w; f <= Math.round(c) + w; f++) { var v = z(f); vals.push(v); if (v > best) { best = v; bi = f; } }
+        var l = bi >= 0 ? loud(bi) : 0;
+        if (best < 0.6 * tr.med || l < 0.45 * ref) break;
+        (dir < 0 ? before : after).push(bi); p = 0.8 * p + 0.2 * Math.abs(bi - at); at = bi; ref = 0.7 * ref + 0.3 * l;
+      }
+    });
+    return { pos: before.reverse().concat(pos, after), before: before.length, after: after.length };
+  }
+
   /* ---------- 5. 一段的结果 ---------- */
-  function analyzeRange(chs, sr, from, to, wantRps) {
+  function analyzeRange(chs, sr, from, to, wantRps, fixed, depth) {
     to = Math.min(to, from + CFG.maxLen);
     var out = { from: from, to: to, ok: false, shots: [], env: null, envStep: 0 };
     if (to - from < 0.1) return out;
-    var nv = novelty(chs, sr, from, to); out.env = nv.env; out.envStep = nv.hop;
-    var pd = findPeriod(nv, wantRps); if (!pd) return out;
-    var tr = track(nv, pd.P);
-    if (!wantRps && tr.alt < 0.45) {     // 一重一轻差一倍多：轻的那声不是一发
-      var pd2 = findPeriod(nv, 0.5 / (pd.P * nv.hop)); if (pd2) { pd = pd2; tr = track(nv, pd.P); }
+    var dur = chs[0].length / sr, A = fixed ? from : Math.max(0, from - CFG.extA), Z = fixed ? to : Math.min(dur, to + CFG.extB);
+    var nv = novelty(chs, sr, A, Z, from, to), mid = { M: nv.M.map(function (m) { return m.subarray(nv.c0, nv.c1); }), F: nv.c1 - nv.c0, hop: nv.hop, env: nv.env.subarray(nv.c0, nv.c1) };
+    out.env = mid.env; out.envStep = nv.hop;
+    var pd = findPeriod(mid, wantRps); if (!pd) return out;
+    var tr = track(mid, pd.P);
+    if (!wantRps) {
+      /* 一半、三分之一的间隔也有点像：试着按它数，每一发都差不多才算数 */
+      pd.maybe.some(function (q) { var t2 = track(mid, q.P); if (t2.pos.length >= 8 && t2.diff < 1.8 && t2.alt > 0.72 && t2.med > 0.75 * tr.med) { pd = q; tr = t2; return true; } });
+      if (tr.alt < 0.45) {               // 一重一轻差一倍多：轻的那声不是一发
+        var pd2 = findPeriod(mid, 0.5 / (pd.P * nv.hop)); if (pd2) { pd = pd2; tr = track(mid, pd.P); }
+      }
     }
     var n = tr.pos.length;
     if (n < 4) return out;
-    out.alt = tr.alt; out.diff = tr.diff;
+    if (!fixed && n >= 5) {
+      var ex = extend(nv, tr, pd.P), add = ex.before + ex.after;
+      if (add) {                         // 范围变了，按新范围整段重来一遍
+        var f2 = Math.max(0, A + ex.pos[0] * nv.hop - 0.03), t2 = Math.min(dur, A + ex.pos[ex.pos.length - 1] * nv.hop + 0.05);
+        if ((depth || 0) < 4) { var again = analyzeRange(chs, sr, f2, t2, wantRps, false, (depth || 0) + 1); if (again.ok && again.n >= n) return again; }
+      }
+    }
+    out.alt = tr.alt; out.diff = tr.diff; out.score = tr.score;
     /* 显示用：把点挪到平均响度最高的位置，不影响间隔 */
-    var off = 0, bv = -1, k, j; for (k = -Math.round(0.002 / nv.hop); k < Math.min(0.012 / nv.hop, pd.P * 0.6); k++) { var v = 0; for (j = 0; j < n; j++) { var q = Math.round(tr.pos[j]) + k; if (q >= 0 && q < nv.F) v += nv.env[q]; } if (v > bv) { bv = v; off = k; } }
+    var off = 0, bv = -1, k, j; for (k = -Math.round(0.002 / nv.hop); k < Math.min(0.012 / nv.hop, pd.P * 0.6); k++) { var v = 0; for (j = 0; j < n; j++) { var q = Math.round(tr.pos[j]) + k; if (q >= 0 && q < mid.F) v += mid.env[q]; } if (v > bv) { bv = v; off = k; } }
     out.shots = tr.pos.map(function (x) { return from + (x + off) * nv.hop; });
     var t = out.shots, iv = []; for (k = 1; k < n; k++) iv.push(t[k] - t[k - 1]);
-    out.n = n; out.dur = t[n - 1] - t[0]; out.rps = (n - 1) / out.dur; out.acfRps = 1 / (pd.P * nv.hop); out.r = pd.r; out.half = pd.half; out.dbl = pd.dbl;
+    out.n = n; out.dur = t[n - 1] - t[0]; out.rps = (n - 1) / out.dur; out.acfRps = 1 / (pd.P * nv.hop); out.r = pd.r; out.tone = pd.tone;
     var w = Math.min(5, Math.max(2, Math.floor((n - 1) / 3))), skip = n >= 9 ? 1 : 0, rate = [];   // 第一个间隔常偏长（马达刚起转），算快慢变化时不看
     for (k = skip; k + w < n; k++) rate.push([(t[k] + t[k + w]) / 2, w / (t[k + w] - t[k])]);
     out.rate = rate; out.first = rate.length ? rate[0][1] : out.rps; out.last = rate.length ? rate[rate.length - 1][1] : out.rps;
@@ -226,19 +269,39 @@
     var weak = tr.score.filter(function (x) { return x < 0.35 * tr.med; }).length / n;
     out.weak = weak;
     out.maybeDouble = !wantRps && n >= 8 && (tr.diff > CFG.altDiff || tr.alt < 0.7);
-    if (pd.r < (n < 6 ? 0.2 : 0.06) || tr.med < 1.2 || out.jitter > 0.2) out.conf = 0;
-    else if (n >= 8 && !out.maybeDouble && pd.r >= 0.2 && out.agree < 0.03 && out.jitter < 0.05 && weak < 0.08) out.conf = 3;
-    else if (pd.r >= 0.1 && out.agree < 0.07 && out.jitter < 0.1 && weak < 0.2) out.conf = 2;
+    var fast = out.rps > 45;             // 45 发/秒以上的枪很少，人声却常落在这里，要求更高
+    if (pd.tone > 0.85 || pd.r < (n < 8 ? 0.2 : 0.1) || tr.med < 1.2 || out.jitter > 0.2) out.conf = 0;
+    else if (n >= 8 && !out.maybeDouble && pd.tone < 0.6 && pd.r >= (fast ? 0.3 : 0.2) && out.agree < 0.03 && out.jitter < 0.05 && weak < 0.08) out.conf = 3;
+    else if (pd.r >= (n < 10 || fast ? 0.22 : 0.12) && pd.tone < 0.7 && out.agree < 0.07 && out.jitter < 0.1 && weak < 0.2) out.conf = 2;
     else out.conf = 1;
     out.ok = out.conf > 0;
     return out;
   }
   function analyze(chs, sr) {
-    var f = findSegments(chs, sr), rs = f.segs.map(function (q) { return analyzeRange(chs, sr, q[0], q[1]); });
-    var good = rs.filter(function (r) { return r.ok; });
+    var f = findSegments(chs, sr), good = [], tried = 0, dur = chs[0].length / sr;
+    function add(q) {
+      var r = analyzeRange(chs, sr, q[0], q[1]); tried++; if (!r.ok) return;
+      for (var i = 0; i < good.length; i++) {         // 往两头数以后可能和别的段重了，留发数多的
+        var g = good[i], ov = Math.min(g.shots[g.n - 1], r.shots[r.n - 1]) - Math.max(g.shots[0], r.shots[0]);
+        if (ov > 0.3 * Math.min(g.dur, r.dur)) { if (r.n * r.conf > g.n * g.conf) good[i] = r; return; }
+      }
+      good.push(r);
+    }
+    f.segs.forEach(add);
+    if (!f.silent && !good.some(function (r) { return r.conf >= 2; })) {
+      /* 枪声可能盖在别的声音下面：放低门槛再找，还不行就一小段一小段听 */
+      findSegments(chs, sr, 26, f.level).segs.forEach(add);
+      if (!good.some(function (r) { return r.conf >= 2; })) {
+        var L = f.level, ws = [];
+        for (var t = 0; t + 0.4 < dur; t += 0.7) { var a = Math.floor(t / L.step), z = Math.min(L.db.length, Math.floor((t + 1.4) / L.step)), v = 0; for (var k = a; k < z; k++) v += L.db[k]; ws.push([v / (z - a), t]); }
+        ws.sort(function (a, b) { return b[0] - a[0]; }).slice(0, 16).forEach(function (w) { add([w[1], Math.min(dur, w[1] + 1.4)]); });       // 只听最响的 16 小段，手机上也不会等太久
+      }
+      var top = good.reduce(function (m, r) { return Math.max(m, r.conf); }, 0); if (top >= 2) good = good.filter(function (r) { return r.conf >= 2; });
+    }
+    good.sort(function (a, b) { return a.from - b.from; });
     var n = f.level.db.length, W = Math.min(900, n), ov = new Float32Array(W);
     for (var i = 0; i < n; i++) { var b = Math.floor(i * W / n); ov[b] = Math.max(ov[b], Math.pow(10, f.level.db[i] / 20)); }
-    return { segs: good, tried: rs.length, silent: f.silent, overview: ov, dur: chs[0].length / sr };
+    return { segs: good, tried: tried, silent: f.silent, overview: ov, dur: chs[0].length / sr };
   }
 
   root.RofCore = { analyze: analyze, analyzeRange: analyzeRange, findSegments: findSegments, CFG: CFG };
@@ -357,7 +420,7 @@ if (typeof document === 'undefined' && typeof self !== 'undefined' && typeof sel
     try {
       if (m.cmd === 'drop') { delete held[m.id]; return; }
       if (m.cmd === 'load') { held[m.id] = { ch: m.ch, sr: m.sr }; out = self.RofCore.analyze(m.ch, m.sr); }
-      else out = self.RofCore.analyzeRange(held[m.id].ch, held[m.id].sr, m.from, m.to, m.rps);
+      else out = self.RofCore.analyzeRange(held[m.id].ch, held[m.id].sr, m.from, m.to, m.rps, true);
       self.postMessage({ job: m.job, out: out });
     } catch (e) { self.postMessage({ job: m.job, err: String(e) }); }
   };
@@ -393,7 +456,7 @@ if (typeof document !== 'undefined') (function () {
     return ask({ cmd: 'load', id: it.id, ch: ch, sr: it.audio.sampleRate }, ch.map(function (c) { return c.buffer; })).catch(async function () { await pause(); return self.RofCore.analyze(chans(it.audio), it.audio.sampleRate); });
   }
   function runRange(it, from, to, rps) {
-    return ask({ cmd: 'range', id: it.id, from: from, to: to, rps: rps || 0 }).catch(async function () { await pause(); return self.RofCore.analyzeRange(chans(it.audio), it.audio.sampleRate, from, to, rps || 0); });
+    return ask({ cmd: 'range', id: it.id, from: from, to: to, rps: rps || 0 }).catch(async function () { await pause(); return self.RofCore.analyzeRange(chans(it.audio), it.audio.sampleRate, from, to, rps || 0, true); });
   }
 
   function f1(v) { return v.toFixed(1); }
@@ -436,31 +499,36 @@ if (typeof document !== 'undefined') (function () {
   var CONF = { 1: ['不太确定', 'z1'], 2: ['大致可信', ''], 3: ['数得很清楚', 'good'] };
   function card(it) {
     var el = document.createElement('section'); el.className = 'card v-card'; el.id = 'v-' + it.id; el.setAttribute('aria-label', it.name);
-    var h = '<div class="v-top"><i class="v-dot" style="background:' + it.color + '"></i><b>' + esc(it.name) + '</b>' + (it.when ? '<span class="sub">' + (it.whenKind === 'shot' ? '拍摄于 ' : '文件时间 ') + it.when.txt + '</span>' : '') + '<button type="button" class="v-x" data-act="del" aria-label="移除 ' + esc(it.name) + '">×</button></div>';
+    var h = '<div class="v-top"><i class="v-dot" style="background:' + it.color + '"></i><div class="v-id"><input class="v-name" data-name type="text" maxlength="24" value="' + esc(it.name) + '" aria-label="给这段视频起个名字" title="点一下可以改名">' + (it.when ? '<span class="sub">' + (it.whenKind === 'shot' ? '拍摄于 ' : '文件时间 ') + it.when.txt + '</span>' : '') + '</div><button type="button" class="v-x" data-act="del" aria-label="移除 ' + esc(it.name) + '">×</button></div>';
     if (it.state === 'work') h += '<p class="v-wait"><i class="v-spin"></i>正在听声音…</p>';
     else if (it.state === 'bad') h += '<p class="msg">' + it.msg + '</p>';
     else {
       var r = it.segs[it.cur];
       if (it.state === 'none') h += '<p class="msg">' + it.msg + '</p>';
       if (it.segs.length > 1) h += '<div class="seg v-segs" role="group" aria-label="选哪一段连发">' + it.segs.map(function (s, i) { return '<button type="button" data-act="seg" data-i="' + i + '" aria-pressed="' + (i === it.cur) + '">' + (s.hand ? '自选' : '第 ' + (i + 1) + ' 段') + '<small>' + f1(s.rps) + '</small></button>'; }).join('') + '</div>';
+      if (it.segs.length > 1) { var hs = it.segs.filter(function (s) { return !s.hand && s.conf >= 2; }); if (hs.length > 1) h += '<p class="note">这个视频里有 ' + hs.length + ' 段连发，平均 ' + f1(hs.reduce(function (a, s) { return a + s.rps; }, 0) / hs.length) + ' 发/秒。</p>'; }
       if (r) {
         var drop = (1 - r.last / r.first) * 100, c = r.fixed ? ['按你改的数', ''] : CONF[r.conf];
         h += '<div class="big"><span class="approx">约</span><span class="num">' + f1(r.rps) + '</span><span class="u">发/秒</span></div>' +
-          '<p class="pill ' + c[1] + '">' + c[0] + '</p>' +
+          '<p class="pill ' + c[1] + '">' + c[0] + (r.conf >= 2 && !r.fixed ? '，误差约 ±' + f1(Math.max(0.1, r.rps * (r.conf === 3 ? 0.01 : 0.02))) : '') + '</p>' +
           '<dl class="stats"><div><dt>数到</dt><dd>' + r.n + '<small>发</small></dd></div><div><dt>开头到结尾</dt><dd>' + f1(r.first) + '–' + f1(r.last) + '</dd></div><div><dt>每分钟</dt><dd>' + Math.round(r.rps * 6) * 10 + '<small>发</small></dd></div></dl>' +
           '<canvas class="v-wave" role="img" aria-label="这段连发的声音，' + r.n + ' 个圆点各是一次击发"></canvas>' +
           '<div class="v-play"><button type="button" class="btn" data-act="play">播放</button><button type="button" class="btn" data-act="slow">慢放（四分之一速）</button></div>' +
-          '<p class="note">每个圆点是一次击发。慢放听一遍，声音和圆点对得上就说明数对了。' + (r.n >= 9 && drop >= 1.5 ? '这一段越打越慢，掉了约 ' + Math.round(drop) + '%，多半是电池带载掉压。' : '') + (it.cut ? '视频太长，只听了前 3 分钟。' : '') + '</p>';
+          '<p class="note">每个圆点是一次击发。慢放听一遍，圆点跟着枪声一个个亮，就说明数对了。' + (r.n >= 9 && drop >= 1.5 ? '这一段越打越慢，掉了约 ' + Math.round(drop) + '%，多半是电池带载掉压。' : '') + (it.cut ? '视频太长，只听了前 3 分钟。' : '') + '</p>';
         if (r.maybeDouble) h += '<p class="ewarn">单数发和双数发的声音不一样。双扇齿这样是正常的；不是双扇齿的话，可能把一发数成了两发，点下面的“其实慢一半”看看。</p>';
         else if (r.conf === 1 && !r.fixed) h += '<p class="ewarn">' + (r.n < 6 ? '发数太少，' : '声音比较乱，') + '这个数只能参考。重录一段：手机离枪半米到一米，连打一两秒。</p>';
       }
-      h += '<p class="v-lab">整段声音<span class="sub">拖动可以自己选一段</span></p><canvas class="v-over" role="img" aria-label="整段视频的声音，蓝色是正在分析的一段"></canvas>';
-      if (r) h += '<div class="rows"><details' + (it.fix ? ' open' : '') + ' data-fix><summary><h3>数得不对？</h3></summary><div><p>一发里有好几声，偶尔会数成两倍或一半。听着不对就点一下改过来。</p><div class="v-play"><button type="button" class="btn" data-act="half">其实慢一半</button><button type="button" class="btn" data-act="twice">其实快一倍</button><button type="button" class="btn" data-act="auto">重新自动数</button></div></div></details>' +
+      var over = '<p class="v-lab">整段声音<span class="sub">在上面拖动，可以自己选一段来数</span></p><canvas class="v-over" role="img" aria-label="整段视频的声音，有颜色的是正在分析的一段"></canvas>';
+      if (!r) h += over;
+      if (r) h += '<div class="rows"><details' + (it.fix ? ' open' : '') + ' data-fix><summary><h3>数得不对？</h3></summary><div>' + over + '<p class="v-lab">倍数不对</p><p>一发里有好几声，偶尔会数成两倍或一半。</p><div class="v-play"><button type="button" class="btn" data-act="half">其实慢一半</button><button type="button" class="btn" data-act="twice">其实快一倍</button><button type="button" class="btn" data-act="auto">重新自动数</button></div></div></details>' +
         '<button type="button" class="v-row" data-act="use">用这个数校准射速估算</button></div>';
     }
     el.innerHTML = h;
     el.addEventListener('click', function (e) { var b = e.target.closest('[data-act]'); if (b) act(it, b.getAttribute('data-act'), b); });
-    var fx = el.querySelector('[data-fix]'); if (fx) fx.addEventListener('toggle', function () { it.fix = fx.open; });
+    var fx = el.querySelector('[data-fix]'); if (fx) fx.addEventListener('toggle', function () { it.fix = fx.open; if (fx.open) paint(it); });
+    var nm = el.querySelector('[data-name]');
+    nm.addEventListener('change', function () { it.name = nm.value.trim() || it.name; nm.value = it.name; compare(); });
+    nm.addEventListener('keydown', function (e) { if (e.key === 'Enter') nm.blur(); });
     var ov = el.querySelector('.v-over'); if (ov) dragSelect(it, ov);
     return el;
   }
@@ -506,9 +574,10 @@ if (typeof document !== 'undefined') (function () {
     c.beginPath(); for (i = 0; i < px.length; i++) c[i ? 'lineTo' : 'moveTo'](i, Y(px[i])); c.lineWidth = 1.2; c.strokeStyle = it.color; c.globalAlpha = 0.75; c.stroke(); c.globalAlpha = 1;
     var gap = g.w / r.n, every = gap >= 17 ? 1 : 5;
     c.font = '11px ' + getComputedStyle(document.body).fontFamily; c.textAlign = 'center';
+    var now = playing && playing.it === it ? playing.at() : -9;
     r.shots.forEach(function (t, k) {
-      var x = X(t), p = 0; for (var j = Math.max(0, (x | 0) - 2); j <= Math.min(px.length - 1, (x | 0) + 2); j++) p = Math.max(p, px[j]);
-      var y = Y(p); c.beginPath(); c.arc(x, y, gap < 9 ? 2.2 : 3.4, 0, 7); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2; c.strokeStyle = it.color; c.stroke();
+      var x = X(t), p = 0, lit = now >= t - 0.002 && now < (k + 1 < r.n ? r.shots[k + 1] - 0.002 : t + 0.04); for (var j = Math.max(0, (x | 0) - 2); j <= Math.min(px.length - 1, (x | 0) + 2); j++) p = Math.max(p, px[j]);
+      var y = Y(p); c.beginPath(); c.arc(x, y, lit ? 6.5 : (gap < 9 ? 2.2 : 3.4), 0, 7); c.fillStyle = lit ? it.color : '#fff'; c.fill(); c.lineWidth = 2; c.strokeStyle = it.color; c.stroke();
       if (every === 1 || (k + 1) % every === 0 || k === 0) { c.fillStyle = '#5f5f64'; c.fillText(k + 1, Math.min(g.w - 8, Math.max(6, x)), y - 8); }
     });
     if (playing && playing.it === it) { var t = playing.at(); if (t >= a && t <= z) { c.fillStyle = '#1d1d1f'; c.fillRect(X(t) - 0.75, 8, 1.5, g.h - 12); } }
@@ -558,6 +627,13 @@ if (typeof document !== 'undefined') (function () {
     var ts = [0.1, 0.2, 0.5, 1, 2, 5].filter(function (s) { return tm / s <= 6; })[0] || 5; c.textAlign = 'center'; for (v = 0; v <= tm + 1e-6; v += ts) c.fillText(+v.toFixed(1), Math.min(g.w - 8, X(v)), g.h - 5);
     ok.forEach(function (i) { var r = i.segs[i.cur]; c.beginPath(); r.rate.forEach(function (p, k) { c[k ? 'lineTo' : 'moveTo'](X(p[0] - r.shots[0]), Y(p[1])); }); c.strokeStyle = i.color; c.lineWidth = 2.5; c.lineJoin = 'round'; c.stroke(); });
   }
+
+  /* 顶栏的“复制”按钮在这一页复制结果文字 */
+  window.gelRofVideoText = function () {
+    var ok = items.filter(function (i) { return i.state === 'ok'; });
+    if (!ok.length) return '';
+    return '连发实测（听视频声音数的）\n' + ok.map(function (i) { var r = i.segs[i.cur]; return i.name + (i.when ? '（' + i.when.txt + '）' : '') + '：' + f1(r.rps) + ' 发/秒，数到 ' + r.n + ' 发，开头 ' + f1(r.first) + '、结尾 ' + f1(r.last); }).join('\n') + '\n' + location.origin + location.pathname + '#video';
+  };
 
   /* ----- 接线 ----- */
   var drop = $('v-drop'), inp = $('v-file'), depth = 0;

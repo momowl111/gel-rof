@@ -70,7 +70,6 @@ a:hover{text-decoration:underline}
 
 /* 三页，一次显示一页 */
 html.v-energy #rof,html.v-video #rof,html:not(.v-energy) #energy,html:not(.v-video) #video{display:none}
-html.v-video .share{visibility:hidden}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .view{animation:in .28s ease-out}
 .wrap{max-width:1080px;padding-bottom:56px}
@@ -251,7 +250,11 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 .btn{border:0;background:var(--blue-soft);color:var(--blue-text);border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
 .btn:hover{background:rgba(0,113,227,.17)}
 .v-top{display:flex;align-items:center;gap:8px;min-height:28px;font-size:15px}
-.v-top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-id{flex:1;min-width:0;line-height:1.35}
+.v-id .sub{display:block}
+.v-name{display:block;width:100%;max-width:15em;padding:1px 0;border:0;border-bottom:1px dashed transparent;border-radius:0;background:none;font:inherit;font-weight:600;color:var(--text);text-overflow:ellipsis}
+.v-name:hover{border-bottom-color:rgba(60,60,67,.4)}
+.v-name:focus{outline:0;border-bottom:1px solid var(--blue)}
 .v-top .sub,.v-lab .sub{color:var(--text2);font-size:13px;font-weight:400;white-space:nowrap}
 .v-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%}
 .v-x{margin-left:auto;flex:none;width:28px;height:28px;border:0;border-radius:50%;background:rgba(118,118,128,.12);color:var(--text2);font:400 19px/26px var(--num);cursor:pointer}
@@ -304,7 +307,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
       <a href="#energy" id="nav-energy">比动能</a>
       <a href="#video" id="nav-video">测视频</a>
     </div>
-    <button type="button" class="share" id="share" aria-label="复制这组参数的链接" title="复制这组参数的链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8.2 7 12 3.2 15.8 7M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/></svg><span>复制链接</span></button>
+    <button type="button" class="share" id="share" aria-label="复制链接" title="复制链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8.2 7 12 3.2 15.8 7M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/></svg><span id="share-txt">复制链接</span></button>
   </div>
 </nav>
 <p class="toast" id="toast" role="status"></p>
@@ -640,7 +643,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
             <li>手机离枪半米到一米，连打一到两秒就够。</li>
             <li>用普通录像，别用慢动作，也别用剪辑软件变速。</li>
             <li>枪不用拍进画面，周围安静一点就行。</li>
-            <li>比两节电池，都先充满，各拍两三段再比。</li>
+            <li>比两节电池，都先充满，各拍两三段再比。点视频的名字可以改成“1300 电池”这样。</li>
           </ol>
           <div class="rows">
             <details><summary><h3>是怎么数的</h3></summary><div>
@@ -1461,6 +1464,13 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   var toastTimer = null;
   function toast(t) { $('toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 5000); }
   $('share').addEventListener('click', function () {
+    if (view() === 'video') {
+      var vt = window.gelRofVideoText ? window.gelRofVideoText() : '';
+      if (!vt) { toast('先选一段视频，测出结果再复制。'); return; }
+      var vd = function (ok) { toast(ok ? '结果已复制，可以直接粘贴。' : '复制失败，可以截图保存。'); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(vt).then(function () { vd(true); }, function () { vd(fallbackCopy(vt)); }); else vd(fallbackCopy(vt));
+      return;
+    }
     var en = view() === 'energy', e = en ? eValidate(eRead()) : validate(readState());
     if (en ? (e.ev || e.ed || e.em) : (e.rpm || e.vr || e.gr || e.vb)) { toast('先把标红的项填好再复制。'); return; }
     var url = shareUrl(en ? '#energy' : '');
@@ -1570,6 +1580,8 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     $('toast').textContent = '';
+    var sl = view() === 'video' ? '复制结果' : '复制链接';
+    $('share-txt').textContent = $('share').title = sl; $('share').setAttribute('aria-label', sl);
     syncTitle(); drawDock(); syncDock();
   }
   addEventListener('hashchange', function () { showView(); window.scrollTo(0, 0); if (afterView) { afterView(); afterView = null; } });
@@ -1591,6 +1603,6 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   if (radioVal('emm') === 'measured') setHelp('em-hint', true);
 })();
 </script>
-<script src="video.js?v=1"></script>
+<script src="video.js?v=2"></script>
 </body>
 </html>
