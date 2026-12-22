@@ -6,400 +6,438 @@
 <title>水弹射速、比动能计算器</title>
 <meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发；按初速算水弹的枪口比动能。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230071e3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
+<script>if (location.hash === '#energy') document.documentElement.className = 'v-energy';</script>
 <style>
 :root{
   color-scheme:light;
   --text:#1d1d1f; --text2:#5f5f64;
-  --sep:rgba(60,60,67,.14); --field-b:rgba(60,60,67,.62);
-  --blue:#0071e3; --blue-text:#005ec4; --blue-soft:rgba(0,113,227,.11); --blue-ring:rgba(0,113,227,.26);
-  --warn:#bd3200; --warn-bg:rgba(255,149,0,.13);
-  --err:#d70015; --err-bg:rgba(255,59,48,.10);
-  --glass:rgba(255,255,255,.62); --glass-b:rgba(255,255,255,.78);
-  --shadow:0 12px 32px rgba(15,23,42,.07),0 1px 2px rgba(15,23,42,.04);
-  --track:rgba(118,118,128,.14);
-  --r-card:22px; --r-field:12px;
+  --sep:rgba(60,60,67,.12); --field-b:rgba(60,60,67,.34);
+  --blue:#0071e3; --blue-text:#005ec4; --blue-soft:rgba(0,113,227,.10); --blue-ring:rgba(0,113,227,.22);
+  --warn:#b23000; --warn-bg:rgba(255,149,0,.11);
+  --err:#d70015; --err-bg:rgba(255,59,48,.09);
+  --glass:rgba(255,255,255,.66); --glass-b:rgba(255,255,255,.9);
+  --shadow:0 1px 2px rgba(15,23,42,.035),0 10px 30px rgba(15,23,42,.05);
+  --track:rgba(118,118,128,.13);
+  --num:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
   /* 底色上的淡彩光晕：很淡，只为让毛玻璃看得出来（用户选了“白透”版，2026-12-22） */
-  --wash1:rgba(140,185,255,.20); --wash2:rgba(200,180,255,.15); --wash3:rgba(255,200,180,.13); --wash4:rgba(160,225,210,.10);
+  --wash1:rgba(140,185,255,.20); --wash2:rgba(200,180,255,.15); --wash3:rgba(255,200,180,.12); --wash4:rgba(160,225,210,.09);
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:64px}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:72px}
 @media (max-width:899px){html{scroll-padding-bottom:84px}}
-@media (prefers-reduced-motion:no-preference){html.smooth{scroll-behavior:smooth}}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
-body{margin:0;color:var(--text);background:#f4f5f8;font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+body{margin:0;color:var(--text);background:#f5f6f9;font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
   background:
     radial-gradient(55vmax 45vmax at 8% 0%,var(--wash1),transparent 70%),
     radial-gradient(50vmax 40vmax at 100% 8%,var(--wash2),transparent 70%),
     radial-gradient(55vmax 45vmax at 85% 100%,var(--wash3),transparent 70%),
     radial-gradient(45vmax 40vmax at 0% 90%,var(--wash4),transparent 70%),
-    linear-gradient(180deg,#f8f9fb 0%,#eef1f5 100%)}
+    linear-gradient(180deg,#f9fafc 0%,#f0f2f6 100%)}
 a{color:var(--blue-text);text-decoration:none}
 a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.nw{white-space:nowrap}
 
-/* 毛玻璃 */
-.card,.topbar,.dock{background:var(--glass);-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px);border:1px solid var(--glass-b);box-shadow:var(--shadow)}
-.card{-webkit-backdrop-filter:none;backdrop-filter:none}
+/* 毛玻璃：只有顶栏、浮条、提示条后面有东西在动，才真做模糊 */
+.card,.topbar,.dock,.toast{background:var(--glass);border:1px solid var(--glass-b);box-shadow:var(--shadow)}
+.topbar,.dock,.toast{-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px)}
 
 /* 顶栏 */
-.topbar{position:sticky;top:0;z-index:20;border-width:0 0 1px;border-color:rgba(60,60,67,.10);border-radius:0;box-shadow:none;background:rgba(255,255,255,.68)}
-.topbar-inner{max-width:1040px;margin:0 auto;padding:0 16px;height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{font-weight:600;font-size:17px;color:var(--text);letter-spacing:.01em}
+.topbar{position:sticky;top:0;z-index:20;border-width:0 0 1px;border-color:rgba(60,60,67,.08);box-shadow:none;background:rgba(255,255,255,.66)}
+.topbar-inner{max-width:1080px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.topbar-inner,.wrap{margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;color:var(--text);white-space:nowrap}
 .brand:hover{text-decoration:none}
-/* 苹果的大标题做法：大标题还在屏幕上时，顶栏不重复显示小标题（.ready 由脚本加，没有脚本时小标题照常显示） */
-.topbar.ready .brand{opacity:0;visibility:hidden;transition:opacity .2s,visibility .2s}
-.topbar.ready.scrolled .brand{opacity:1;visibility:visible}
-.navseg{display:flex;gap:2px;padding:2px;border-radius:10px;background:var(--track)}
-.navseg a{padding:4px 14px;border-radius:8px;font-size:14px;font-weight:500;color:var(--text);line-height:1.6}
-.navseg a:hover{text-decoration:none;background:rgba(255,255,255,.28)}
-.navseg a.on{background:#fff;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--blue),0 3px 8px rgba(0,0,0,.12)}
-
-.wrap{max-width:1040px;margin:0 auto;padding:0 16px 104px}
-.topbar-inner,.wrap{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-header{padding:30px 0 6px}
-header h1{margin:0;font-size:clamp(24px,calc((100vw - 40px) / 11),32px);line-height:1.2;font-weight:700;letter-spacing:-.015em}
-header p{margin:8px 0 0;color:var(--text2);font-size:16px;text-wrap:pretty}
-@media (min-width:900px){header{padding-top:44px}header h1{font-size:42px}header p{font-size:18px}}
-.layout{display:grid;gap:16px;margin-top:18px}
+.brand svg{width:26px;height:26px;flex:none}
+.navseg{display:flex;padding:2px;border-radius:11px;background:var(--track)}
+.navseg a{padding:4px 16px;border-radius:9px;font-size:15px;color:var(--text);line-height:1.6;white-space:nowrap}
+.navseg a:hover{text-decoration:none}
+.share{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:36px;height:36px;padding:0;border:0;border-radius:999px;background:none;color:var(--blue-text);font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.share:hover{background:var(--blue-soft)}
+.share svg{width:20px;height:20px;flex:none}
+.share span{display:none}
+@media (max-width:359px){.brand svg{display:none}}
 @media (min-width:900px){
-  .layout{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
-  .result{position:sticky;top:68px;max-height:calc(100vh - 84px);overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(60,60,67,.35) transparent;scrollbar-gutter:stable}
-  .wrap{padding-bottom:56px}
+  .topbar-inner{display:grid;grid-template-columns:1fr auto 1fr}
+  .navseg a{padding:4px 26px}
+  .share{justify-self:end;padding:0 14px}
+  .share span{display:inline}
 }
-.card{border-radius:var(--r-card);padding:20px 20px 22px;min-width:0}
-.gap{margin-top:16px}
-section.card h2{font-size:21px;line-height:1.3;font-weight:700;margin:0 0 6px;letter-spacing:-.01em}
-section.card h3{font-size:15px;font-weight:600;margin:20px 0 6px}
 
-/* 表单 */
-.field{margin:0 0 22px}
+/* 两个计算器各占一页 */
+html.v-energy #rof,html:not(.v-energy) #energy{display:none}
+@keyframes in{from{opacity:0;transform:translateY(6px)}}
+.view{animation:in .28s ease-out}
+.wrap{max-width:1080px;padding-bottom:56px}
+.head{padding:26px 2px 18px}
+.head h1{margin:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.015em}
+.head p{margin:6px 0 0;color:var(--text2);font-size:15px;text-wrap:pretty}
+.layout{display:flex;flex-direction:column;gap:14px}
+.col{display:contents}
+.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}.o5{order:5}
+@media (min-width:900px){
+  .head{padding:40px 2px 24px}
+  .head h1{font-size:40px}
+  .head p{font-size:17px}
+  .layout{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:18px;align-items:start}
+  .col{display:flex;flex-direction:column;gap:18px;min-width:0}
+}
+.card{border-radius:24px;padding:20px;min-width:0}
+@media (min-width:900px){.card{padding:24px}}
+.card h2{font-size:17px;line-height:1.35;font-weight:600;margin:0}
+.lead{margin:4px 0 0;color:var(--text2);font-size:13px;text-wrap:pretty}
+
+/* 结果 */
+.hero{background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,255,255,.58))}
+.card h2.eyebrow{color:var(--text2);font-size:14px}
+.badge{display:inline-block;font-size:12px;font-weight:600;background:var(--blue-soft);color:var(--blue-text);border-radius:999px;padding:1px 9px;margin-left:8px}
+.big{display:flex;align-items:baseline;gap:8px;margin:2px 0 0;flex-wrap:wrap}
+.big .num{font-family:var(--num);font-size:76px;font-weight:600;line-height:1.08;letter-spacing:-.04em;margin-left:-.03em}
+.big .approx,.big .u{font-size:19px;font-weight:600;color:var(--text2)}
+.nonum .big .approx,.nonum .big .u{display:none}
+.nonum .big .num{font-size:44px;line-height:1.5;letter-spacing:-.01em}
+.invalid .big .num{color:#a1a1a6}
+@media (min-width:900px){.big .num{font-size:88px}}
+@media (max-width:359px){.big .num{font-size:64px}.kv{font-size:14px}.kv th,.kv td{padding-left:4px;padding-right:4px}}
+.msg{margin:4px 0 0;font-size:15px}
+.note{margin:14px 0 0;color:var(--text2);font-size:13px;line-height:1.55;text-wrap:pretty}
+.scale{position:relative;height:8px;border-radius:99px;margin:22px 10px 46px;background:var(--track)}
+.scale .band{position:absolute;top:0;bottom:0;border-radius:99px;background:linear-gradient(90deg,#8cc4ff,#3d97f5)}
+.scale .dot{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.2),0 0 0 .5px rgba(0,0,0,.1);transition:left .25s ease-out}
+.scale .band{transition:left .25s ease-out,width .25s ease-out}
+.scale .tick{position:absolute;top:18px;transform:translateX(-50%);font-size:12px;line-height:1.3;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.stats{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:12px;margin:0;padding-top:16px;border-top:1px solid var(--sep)}
+.stats dt{font-size:13px;color:var(--text2)}
+.stats dd{margin:1px 0 0;font-family:var(--num);font-size:20px;font-weight:600;line-height:1.3;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.stats small{margin-left:3px;font-size:12px;font-weight:400;letter-spacing:0;color:var(--text2)}
+
+/* 提示 */
+.warnings{list-style:none;margin:0 0 16px;padding:0;display:grid;gap:14px}
+.warnings:empty{display:none}
+.warnings li{position:relative;padding-left:32px;font-size:14px;line-height:1.65;text-wrap:pretty}
+.warnings li::before{content:"!";position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:50%;background:#f08c00;color:#fff;font:700 13px/20px var(--num);text-align:center}
+.warnings b{display:block;font-size:15px;font-weight:600}
+
+/* 表单：标签在左、控件在右；手机上标签在上 */
+.field{margin:0 0 20px}
 .field:last-child{margin-bottom:0}
-.label{display:block;font-weight:600;font-size:15px;margin:0 0 8px}
-.hint{margin:7px 0 0;color:var(--text2);font-size:13px;line-height:1.6;text-wrap:pretty}
+.lab{display:flex;align-items:center;gap:7px;min-height:24px;margin-bottom:7px}
+.label{font-weight:600;font-size:15px;white-space:nowrap}
+.lab .sub{color:var(--text2);font-size:13px}
+.ctl{min-width:0}
+@media (min-width:600px){
+  .field{display:grid;grid-template-columns:124px minmax(0,1fr);column-gap:16px;align-items:start;margin-bottom:16px}
+  .lab{flex-wrap:wrap;align-content:center;min-height:46px;margin:0;gap:0 7px}
+  .lab .sub{flex-basis:100%;line-height:1.3}
+  .big-field .lab{min-height:54px}
+}
+.help{position:relative;flex:none;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:rgba(118,118,128,.16);color:var(--text2);font:600 12px/18px var(--num);text-align:center;cursor:pointer;transition:background .15s,color .15s}
+.help::after{content:"";position:absolute;inset:-9px}
+.help:hover{background:rgba(118,118,128,.28)}
+.help[aria-expanded="true"]{background:var(--blue);color:#fff}
+.hint{margin:8px 0 0;color:var(--text2);font-size:13px;line-height:1.65;text-wrap:pretty}
 .err{margin:7px 0 0;color:var(--err);font-size:13.5px}
-.inputwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.78);border:1px solid var(--field-b);border-radius:var(--r-field);padding:0 14px;transition:border-color .15s,box-shadow .15s}
+.ewarn{margin:8px 0 0;color:var(--warn);font-size:13.5px;line-height:1.55}
+.linkbtn{border:0;background:none;padding:0;color:var(--blue-text);text-decoration:underline;font:inherit;cursor:pointer}
+.inputwrap{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.85);border:1px solid var(--field-b);border-radius:14px;padding:0 14px;transition:border-color .15s,box-shadow .15s}
 .inputwrap:focus-within{border-color:var(--blue);box-shadow:0 0 0 4px var(--blue-ring)}
 .inputwrap.bad{border-color:var(--err)}
-.inputwrap input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:22px;font-weight:600;height:50px;background:transparent;color:var(--text);font-variant-numeric:tabular-nums}
+.inputwrap input[type="text"]{flex:1;min-width:0;border:0;outline:0;font:inherit;font-family:var(--num);font-size:24px;font-weight:600;height:52px;background:transparent;color:var(--text);font-variant-numeric:tabular-nums}
 .inputwrap input::placeholder{font-weight:400;color:#737378;font-size:16px}
-.inputwrap.small input{font-size:17px;height:44px}
+.inputwrap.small input[type="text"]{font-size:17px;height:44px}
 .custom{margin-top:8px}
 .suffix{color:var(--text2);font-size:14px;white-space:nowrap}
 .check{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:14px;cursor:pointer}
 .check input{width:18px;height:18px;margin:0;accent-color:var(--blue)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.chips button{border:1px solid rgba(60,60,67,.18);background:rgba(255,255,255,.6);border-radius:999px;padding:4px 13px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s}
-.chips button:hover{background:rgba(255,255,255,.95)}
-.chips button[aria-pressed="true"]{background:var(--blue-soft);border-color:var(--blue);color:var(--blue-text);font-weight:600}
-@media (max-width:559px){#rpm-chips,#ev-chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}#rpm-chips button,#ev-chips button{padding:4px 0}}
+.chips{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:8px}
+.chips button{border:0;background:rgba(118,118,128,.09);border-radius:999px;padding:0;height:32px;font:inherit;font-size:14px;color:var(--text);cursor:pointer;font-variant-numeric:tabular-nums;transition:background .15s}
+.chips button:hover{background:rgba(118,118,128,.17)}
+.chips button[aria-pressed="true"]{background:var(--blue-soft);color:var(--blue-text);font-weight:600}
 
 /* iOS 分段选择 */
-.seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:12px;background:var(--track)}
+.seg{display:flex;padding:2px;border-radius:13px;background:var(--track)}
 .seg.grid{display:grid}
-#gr-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
+#gr-seg,#ed-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
 #sp-seg{grid-template-columns:repeat(4,minmax(0,1fr))}
+#sp-seg label:first-child{grid-column:span 2}
 #cut-seg{grid-template-columns:repeat(5,minmax(0,1fr))}
-#ed-seg{grid-template-columns:repeat(3,minmax(0,1fr))}
-@media (min-width:560px){#gr-seg,#ed-seg{grid-template-columns:repeat(6,minmax(0,1fr))}#sp-seg{grid-template-columns:repeat(7,minmax(0,1fr))}}
-@media (max-width:559px){#sp-seg label:first-child{grid-column:span 2}}
+@media (min-width:600px){#gr-seg,#ed-seg{grid-template-columns:repeat(6,minmax(0,1fr))}}
 .seg label{position:relative;flex:1 1 0;min-width:0}
 .seg input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
-.seg span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;height:100%;padding:5px 6px;border-radius:10px;font-size:15px;font-weight:500;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums;transition:background .15s,box-shadow .15s}
+.seg span{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:42px;height:100%;padding:4px 3px;border-radius:11px;font-size:15px;line-height:1.25;text-align:center;font-variant-numeric:tabular-nums;transition:background .15s,color .15s}
 .seg small{font-weight:400;font-size:11.5px;color:var(--text2);margin-top:1px}
-.seg label:hover span{background:rgba(255,255,255,.28)}
-.seg input:checked+span{background:#fff;font-weight:600;box-shadow:inset 0 0 0 1.5px var(--blue),0 3px 8px rgba(0,0,0,.12)}
-@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"]{outline:2px solid Highlight;outline-offset:-2px}td.cur{outline:2px solid Highlight;outline-offset:-3px}}
+.seg label:hover span{background:rgba(255,255,255,.35)}
+.seg input:checked+span,.navseg a.on{background:#fff;color:var(--blue-text);font-weight:600;box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.13)}
 .seg input:focus-visible+span{outline:2px solid var(--blue);outline-offset:1px}
 .seg.dim{opacity:.5}
-.seg.unit{margin-top:10px;max-width:220px}
+.seg.unit{flex:none;margin-right:-6px;border-radius:10px}
+.seg.unit label{flex:none}
+.seg.unit span{min-height:32px;min-width:50px;padding:2px 8px;border-radius:8px;font-size:14px}
+@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"],td.cur{outline:2px solid Highlight;outline-offset:-3px}}
 
-/* 折叠 */
-details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;color:var(--blue-text);font-weight:600}
-details>summary h3.sumh{display:inline;font:inherit;margin:0;color:inherit}
+/* 折叠：整行可点，箭头在右 */
+details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;min-height:48px}
 details>summary::-webkit-details-marker{display:none}
-details>summary::before{content:"";flex:none;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);transition:transform .2s;margin:0 2px}
-details[open]>summary::before{transform:rotate(45deg)}
-details.more{border-top:1px solid var(--sep);margin-top:4px;padding-top:16px}
-details.more .inner{margin-top:18px}
-details.calc{margin-top:12px}
-details.calc>summary{font-size:14px}
-details.fold{border-top:1px solid var(--sep);margin-top:18px;padding-top:14px}
-details.fold>summary{font-size:15px}
-details.fold[open]>summary{margin-bottom:6px}
-.notes details.fold:first-of-type{border-top:0;margin-top:6px;padding-top:0}
-@media (min-width:900px){details.fold>:not(summary){max-width:46em}}
-
-/* 结果 */
-.eyebrow{color:var(--text2);font-size:13px;font-weight:600;letter-spacing:.02em;margin:0}
-.eresult .eyebrow{margin:0;font-size:13px}
-.big{display:flex;align-items:baseline;gap:6px;margin:4px 0 6px;flex-wrap:wrap}
-.big .num{font-size:64px;font-weight:700;line-height:1.05;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
-.big .approx,.big .u{font-size:20px;font-weight:600;color:var(--text2)}
-.nonum .big .approx,.nonum .big .u{display:none}
-.nonum .big .num{font-size:40px}
-.invalid .big .num{color:#a1a1a6}
-.meta{margin:0;font-size:15px}
-.meta b{font-variant-numeric:tabular-nums}
-.note{margin:6px 0 0;color:var(--text2);font-size:13px;text-wrap:pretty}
-.nw{white-space:nowrap}
-.theory{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--sep);color:var(--text2);font-size:14px}
-.theory b{color:var(--text);font-variant-numeric:tabular-nums}
-.steps{font-size:14px;background:rgba(118,118,128,.08);border-radius:12px;padding:10px 12px;margin-top:8px;font-variant-numeric:tabular-nums;line-height:1.75}
-.steps p{margin:0}
+details>summary::after{content:"";flex:none;width:8px;height:8px;margin:0 4px 0 auto;border-right:2px solid #a1a1a6;border-bottom:2px solid #a1a1a6;transform:rotate(-45deg);transition:transform .2s}
+details[open]>summary::after{transform:translateY(-2px) rotate(45deg)}
+details>summary .sub{color:var(--text2);font-weight:400;font-size:13px}
+.card summary h3{font:inherit;margin:0}
+.rows>details{border-top:1px solid var(--sep)}
+.rows>details:last-child{margin-bottom:-12px}
+.rows>details>:not(summary){font-size:14px;line-height:1.7;margin-top:0;padding-bottom:12px}
+.rows ol,.rows ul{margin:0;padding-left:1.35em}
+.rows li{margin:0 0 6px}
+.rows p{margin:0 0 6px}
+.rows:not(:first-child){margin-top:14px}
+.refs{color:var(--text2)}
+.refs a{word-break:normal;overflow-wrap:anywhere}
+.steps{font-variant-numeric:tabular-nums}
 .steps .sub{color:var(--text2);font-size:13px}
-.badge{display:inline-block;font-size:12px;font-weight:600;background:var(--blue-soft);color:var(--blue-text);border-radius:999px;padding:0 9px;margin-left:6px;vertical-align:2px}
-.warnings{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:8px}
-.warnings:empty{display:none}
-.warnings li{background:var(--warn-bg);color:var(--warn);border-radius:12px;padding:9px 12px;font-size:14px;line-height:1.55}
-.actions{display:flex;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap}
-.btn{border:0;background:var(--blue-soft);color:var(--blue-text);border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
-.btn:hover{background:rgba(0,113,227,.18)}
-.status{font-size:13px;color:var(--text2)}
+.more-card .rows{margin-top:0}
+.more-card .warnings:empty+.rows>details{border-top:0;margin-top:-12px}
+details.more{border-top:1px solid var(--sep);margin:0 0 -12px}
+details.more .inner{padding:8px 0 12px}
 
 /* 表格 */
 .table-wrap{overflow-x:auto;margin-top:10px}
 table{border-collapse:separate;border-spacing:0;width:100%;font-variant-numeric:tabular-nums;font-size:15px}
-@media (min-width:900px){#matrix,#etable{max-width:720px}}
-th,td{border-bottom:1px solid var(--sep);padding:10px 8px;text-align:center;white-space:nowrap}
-th:first-child,td:first-child{text-align:left}
-thead th{color:var(--text2);font-weight:600;font-size:12.5px;line-height:1.35}
+th,td{border-bottom:1px solid var(--sep);padding:8px;height:42px;text-align:center;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;padding-left:2px}
+thead th{height:34px;padding-top:4px;padding-bottom:4px;color:var(--text2);font-weight:400;font-size:13px}
 tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
 tbody th{font-weight:600}
-tbody th small{display:block;font-weight:400;color:var(--text2);font-size:12px}
+tbody th small{margin-left:8px;font-weight:400;color:var(--text2);font-size:13px}
 td.weak{color:var(--text2)}
 td.hot{color:var(--err);font-weight:600}
-td.cur,td.cur.weak{background:var(--blue-soft);color:var(--blue-text);font-weight:700;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--blue-text)}
-td.cur.hot{color:var(--err);background:rgba(255,59,48,.06);box-shadow:inset 0 0 0 1.5px var(--err)}
+td.cur,td.cur.weak{background:var(--blue-soft);color:var(--blue-text);font-weight:700;border-radius:11px;border-bottom-color:transparent}
+td.cur.hot{color:var(--err);background:var(--err-bg)}
+.kv tbody th{font-weight:400;color:var(--text)}
+.kv tbody th small{margin-left:5px}
+.kv td{font-weight:600}
+.kv td small{display:block;font-weight:400;font-size:12px;color:var(--text2);line-height:1.3}
+.kv th:not(:first-child),.kv td{text-align:right;padding-right:2px}
 
 /* 比动能 */
-.egrid{display:grid;gap:16px;margin-top:14px}
-@media (min-width:900px){.egrid{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}}
-#eform,.eresult{min-width:0}
-.eresult{background:rgba(118,118,128,.06);border:0;border-radius:18px;padding:18px;box-shadow:none}
-.eresult .big .num{font-size:56px}
-.e2{margin:4px 0 0;font-size:14px}
-.e2 b{font-variant-numeric:tabular-nums}
-.ebar{position:relative;height:8px;border-radius:999px;margin:20px 10px 34px;background:linear-gradient(90deg,#cfe0f4 0 25.3%,#fbe1bc 25.3% 84.9%,#f7c8c2 84.9% 100%)}
-.ebar .tick{position:absolute;top:-5px;width:2px;height:18px;margin-left:-1px;border-radius:1px;background:rgba(60,60,67,.45)}
-.ebar .tick span{position:absolute;top:22px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--text2);white-space:nowrap;font-variant-numeric:tabular-nums}
-.ebar .dot{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,var(--text) 0 2.5px,#fff 3px);box-shadow:0 1px 4px rgba(0,0,0,.25),0 0 0 .5px rgba(0,0,0,.08)}
-.ebar .dot.heavy{top:-11px;width:0;height:0;background:none;border:5px solid transparent;border-top:7px solid var(--err);border-bottom:0;border-radius:0;box-shadow:none;transform:translateX(-50%)}
-#e-heavy::before{content:"";display:inline-block;margin-right:6px;vertical-align:2px;border:5px solid transparent;border-top:7px solid var(--err);border-bottom:0}
-.ebar .dot.heavy,#e-heavy::before{border-top-color:var(--text2)}
-.ezone{margin:0;font-weight:500;font-size:15px;line-height:1.55;text-wrap:pretty}
-.ezone.z0{color:var(--text)}
-.ezone.z1{color:var(--warn)}
-.ezone.z2{color:var(--err)}
-.ewarn{margin:7px 0 0;color:var(--warn);font-size:13.5px;line-height:1.55}
-.linkbtn{border:0;background:none;padding:0;color:var(--blue-text);text-decoration:underline;font:inherit;cursor:pointer}
-.e-inline{margin:8px 0 0;font-weight:600;font-size:15px;color:var(--text)}
-.e-inline:empty{display:none}
-.e-inline.z1{color:var(--warn)}
-.e-inline.z2{color:var(--err)}
-@media (min-width:900px){.e-inline{display:none}}
-.law{margin:6px 0 0;padding-left:1.3em}
-.law li{margin:6px 0}
-.caveat{margin:14px 0 0;padding:10px 12px;border-radius:12px;background:rgba(118,118,128,.08);color:var(--text);font-size:13.5px;text-wrap:pretty}
-@media (min-width:900px){.caveat{max-width:720px}}
-
-/* 说明 */
-.notes ol,.notes ul{margin:6px 0 0;padding-left:1.3em}
-.notes li{margin:5px 0}
-.notes p{margin:6px 0 0}
-.refs{font-size:13.5px;color:var(--text2)}
-.refs a{word-break:normal;overflow-wrap:anywhere}
-footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8;text-wrap:balance;word-break:keep-all}
+.escale{background:linear-gradient(90deg,#c4dcf6 0 25.3%,#fbdcae 25.3% 84.9%,#f6beb7 84.9% 100%)}
+.escale .cut{position:absolute;top:0;bottom:0;width:3px;margin-left:-1.5px;background:#fff}
+.tri{display:inline-block;border:5px solid transparent;border-top:7px solid var(--text2);border-bottom:0}
+.kv .tri{margin-right:5px;vertical-align:1px}
+.escale .tri{position:absolute;top:-13px;transform:translateX(-50%);transition:left .25s ease-out}
+.pill{display:inline-block;margin:0;padding:5px 13px;border-radius:999px;font-size:14px;font-weight:600;background:var(--track)}
+.pill.z1{background:var(--warn-bg);color:var(--warn)}
+.pill.z2{background:var(--err-bg);color:var(--err)}
+.ezone{margin:0 0 10px;font-size:15px;line-height:1.65;text-wrap:pretty}
+.caveat{margin:6px 0 0;font-size:14px;line-height:1.7;text-wrap:pretty}
+footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8;text-wrap:balance;word-break:keep-all}
 .fl{display:block}
 
-/* 手机底部结果条 */
-.dock{position:fixed;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));border-radius:18px;padding:11px 18px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.74);transition:opacity .2s,transform .2s;z-index:10}
-.dock b{font-size:22px;font-variant-numeric:tabular-nums}
+/* 结果数字滚出屏幕时，底部浮一条 */
+.dock{position:fixed;z-index:10;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;border-radius:22px;padding:10px 20px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.74);box-shadow:0 8px 30px rgba(15,23,42,.12);transition:opacity .2s,transform .2s}
+.dock b{font-family:var(--num);font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .dock .s{font-size:13px;color:var(--text2);text-align:right}
 .dock.hide{opacity:0;transform:translateY(14px);pointer-events:none}
-@media (min-width:900px){.dock{display:none}}
-@media (max-width:380px){.big .num{font-size:52px}.eresult .big .num{font-size:48px}}
-/* 放大到很大或手机横屏时，顶栏和底部结果条不再占屏幕 */
+.toast{position:fixed;z-index:30;top:68px;left:16px;right:16px;width:fit-content;max-width:420px;margin:0 auto;border-radius:18px;padding:10px 18px;font-size:14px;line-height:1.5;background:rgba(255,255,255,.82);box-shadow:0 8px 30px rgba(15,23,42,.14)}
+.toast:empty{opacity:0;pointer-events:none}
+/* 放大到很大或手机横屏时，顶栏和浮条不再占屏幕 */
 @media (max-height:480px){.topbar{position:static}.dock{display:none}}
-@media (min-width:900px) and (max-height:480px){.result{top:16px;max-height:calc(100vh - 32px)}}
-/* 放在最后，才盖得过上面顶栏、底部条自己的底色 */
-@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.topbar,.dock{background:rgba(255,255,255,.97)}}
-@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.card,.topbar,.dock{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* 放在最后，才盖得过上面各自的底色 */
+@supports not ((-webkit-backdrop-filter:blur(1px)) or (backdrop-filter:blur(1px))){.topbar,.dock,.toast{background:rgba(255,255,255,.97)}}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){.card,.topbar,.dock,.toast{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}:root{--field-b:rgba(60,60,67,.7)}}
 </style>
 </head>
 <body>
 <nav class="topbar" aria-label="页面导航">
   <div class="topbar-inner">
-    <a class="brand" href="#top">水弹计算器</a>
+    <a class="brand" href="#rof"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0071e3"/><circle cx="32" cy="32" r="15" fill="none" stroke="#fff" stroke-width="5"/><circle cx="32" cy="32" r="4.5" fill="#fff"/></svg>水弹计算器</a>
     <div class="navseg">
-      <a href="#rof" id="nav-rof" class="on" aria-current="true">射速</a>
+      <a href="#rof" id="nav-rof">射速</a>
       <a href="#energy" id="nav-energy">比动能</a>
     </div>
+    <button type="button" class="share" id="share" aria-label="复制这组参数的链接" title="复制这组参数的链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8.2 7 12 3.2 15.8 7M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/></svg><span>复制链接</span></button>
   </div>
 </nav>
-<script>if ('IntersectionObserver' in window) document.querySelector('.topbar').classList.add('ready');</script>
-<div class="wrap">
-  <header id="top">
-    <h1>水弹射速、比动能计算器</h1>
-    <p>填马达转速、齿比和电池，估算每秒能打多少发；填初速，算枪口比动能。</p>
-  </header>
+<p class="toast" id="toast" role="status"></p>
 
-  <div id="rof">
-  <div class="layout">
-    <form class="card" id="form" autocomplete="off" novalidate>
-      <div class="field">
-        <label class="label" for="rpm">马达转速</label>
-        <div class="inputwrap" id="rpm-wrap"><input id="rpm" type="text" inputmode="decimal" placeholder="如 40000，填 40 也行" value="40K" aria-describedby="rpm-err rpm-hint"><span class="suffix">转/分</span></div>
-        <div class="chips" id="rpm-chips">
-          <button type="button" data-v="28K">28K</button>
-          <button type="button" data-v="31K">31K</button>
-          <button type="button" data-v="35K">35K</button>
-          <button type="button" data-v="40K">40K</button>
-          <button type="button" data-v="43K">43K</button>
-          <button type="button" data-v="48K">48K</button>
-        </div>
-        <p class="err" id="rpm-err" hidden></p>
-        <p class="hint" id="rpm-hint">商品页的“40K”就是空载每分钟 40000 转。无刷开低速档的，按八成填（40K 填 32K）。</p>
-      </div>
-
-      <div class="field" role="radiogroup" aria-labelledby="vr-label" aria-describedby="vr-hint">
-        <div class="label" id="vr-label">这个转速是按多少伏标的</div>
-        <div class="seg">
-          <label><input type="radio" name="vr" value="7.4"><span>7.4V</span></label>
-          <label><input type="radio" name="vr" value="11.1" checked><span>11.1V</span></label>
-          <label><input type="radio" name="vr" value="custom"><span>其他</span></label>
-        </div>
-        <div class="inputwrap small custom" id="vr-custom-wrap" hidden><input id="vr-custom" type="text" inputmode="decimal" placeholder="如 8.4" aria-label="转速对应的电压" aria-describedby="vr-err"><span class="suffix">V</span></div>
-        <p class="err" id="vr-err" hidden></p>
-        <p class="hint" id="vr-hint">速凌、超力、驰海等国产马达一般按 11.1V 标。商品页写了两个转速的，转速填 11.1V 那个数。按 8.4V 标的选“其他”。</p>
-      </div>
-
-      <div class="field" role="radiogroup" aria-labelledby="gr-label" aria-describedby="gr-hint">
-        <div class="label" id="gr-label">齿比</div>
-        <div class="seg grid" id="gr-seg"></div>
-        <div id="gr-custom-box" hidden>
-          <div class="inputwrap small custom" id="gr-custom-wrap"><input id="gr-custom" type="text" inputmode="decimal" placeholder="如 20 或 20.5" aria-label="自定义齿比" aria-describedby="gr-err"><span class="suffix">: 1</span></div>
-          <label class="check"><input type="checkbox" id="gr-dsg">双扇齿或三扇齿（齿比按每发折算填）</label>
-        </div>
-        <p class="err" id="gr-err" hidden></p>
-        <p class="hint" id="gr-hint"></p>
-      </div>
-
-      <div class="field" role="radiogroup" aria-labelledby="vb-label" aria-describedby="vb-hint">
-        <div class="label" id="vb-label">电池电压</div>
-        <div class="seg">
-          <label><input type="radio" name="vb" value="7.4"><span>7.4V<small>2 节锂电</small></span></label>
-          <label><input type="radio" name="vb" value="11.1" checked><span>11.1V<small>3 节锂电</small></span></label>
-          <label><input type="radio" name="vb" value="custom"><span>其他</span></label>
-        </div>
-        <div class="inputwrap small custom" id="vb-custom-wrap" hidden><input id="vb-custom" type="text" inputmode="decimal" placeholder="如 9.6" aria-label="电池电压" aria-describedby="vb-err"><span class="suffix">V</span></div>
-        <p class="err" id="vb-err" hidden></p>
-        <p class="hint" id="vb-hint">按标称电压选，不是满电电压。镍氢 8.4V / 9.6V、磷酸铁锂 6.4V / 9.6V（也有标 6.6V / 9.9V）选“其他”填。</p>
-      </div>
-
-      <div class="field" role="radiogroup" aria-labelledby="bt-label" aria-describedby="bt-hint">
-        <div class="label" id="bt-label">电池类型</div>
-        <div class="seg">
-          <label><input type="radio" name="bt" value="lipo" checked><span>航模锂电<small>软包 25C+</small></span></label>
-          <label><input type="radio" name="bt" value="li18650"><span>18650<small>原装多是这种</small></span></label>
-          <label><input type="radio" name="bt" value="nimh"><span>镍氢</span></label>
-        </div>
-        <p class="hint" id="bt-hint">放电差的电池打起来掉压多，射速低。20A 以上的好 18650、磷酸铁锂，都选“航模锂电”。</p>
-      </div>
-
-      <div class="field" role="radiogroup" aria-labelledby="mt-label">
-        <div class="label" id="mt-label">马达类型</div>
-        <div class="seg">
-          <label><input type="radio" name="mt" value="brushed"><span>有刷</span></label>
-          <label><input type="radio" name="mt" value="brushless" checked><span>无刷</span></label>
-        </div>
-      </div>
-
-      <details class="more" id="more">
-        <summary>更多设置：弹簧、切齿、实测校准</summary>
-        <div class="inner">
-          <div class="field" role="radiogroup" aria-labelledby="sp-label" aria-describedby="sp-hint">
-            <div class="label" id="sp-label">弹簧</div>
-            <div class="seg grid" id="sp-seg">
-              <label><input type="radio" name="sp" value="unknown" checked><span>不清楚</span></label>
-              <label><input type="radio" name="sp" value="m80"><span>M80<small>及以下</small></span></label>
-              <label><input type="radio" name="sp" value="m90"><span>M90</span></label>
-              <label><input type="radio" name="sp" value="m100"><span>M100</span></label>
-              <label><input type="radio" name="sp" value="m110"><span>M110</span></label>
-              <label><input type="radio" name="sp" value="m120"><span>M120</span></label>
-              <label><input type="radio" name="sp" value="m130"><span>M130<small>及以上</small></span></label>
+<main class="wrap">
+  <div class="view" id="rof">
+    <header class="head">
+      <h1>射速估算</h1>
+      <p>选好马达、齿比和电池，看每秒大约能打多少发。</p>
+    </header>
+    <div class="layout">
+      <div class="col">
+        <form class="card o2" id="form" autocomplete="off" novalidate>
+          <div class="field big-field">
+            <div class="lab"><label class="label" for="rpm">马达转速</label><button type="button" class="help" aria-controls="rpm-hint" aria-label="马达转速怎么填">?</button></div>
+            <div class="ctl">
+              <div class="inputwrap" id="rpm-wrap"><input id="rpm" type="text" inputmode="decimal" placeholder="如 40000，填 40 也行" value="40K" aria-describedby="rpm-err rpm-hint"><span class="suffix">转/分</span></div>
+              <div class="chips" id="rpm-chips">
+                <button type="button" data-v="28K">28K</button>
+                <button type="button" data-v="31K">31K</button>
+                <button type="button" data-v="35K">35K</button>
+                <button type="button" data-v="40K">40K</button>
+                <button type="button" data-v="43K">43K</button>
+                <button type="button" data-v="48K">48K</button>
+              </div>
+              <p class="err" id="rpm-err" hidden></p>
+              <p class="hint" id="rpm-hint" hidden>商品页的“40K”就是空载每分钟 40000 转。无刷开低速档的，按八成填（40K 填 32K）。</p>
             </div>
-            <p class="hint" id="sp-hint"></p>
           </div>
-          <div class="field" role="radiogroup" aria-labelledby="cut-label" aria-describedby="cut-hint">
-            <div class="label" id="cut-label">切齿（扇齿切掉几齿）</div>
-            <div class="seg grid" id="cut-seg">
-              <label><input type="radio" name="cut" value="0" checked><span>不切</span></label>
-              <label><input type="radio" name="cut" value="1"><span>1 齿</span></label>
-              <label><input type="radio" name="cut" value="2"><span>2 齿</span></label>
-              <label><input type="radio" name="cut" value="3"><span>3 齿</span></label>
-              <label><input type="radio" name="cut" value="4"><span>4 齿</span></label>
+
+          <div class="field" role="radiogroup" aria-labelledby="vr-label" aria-describedby="vr-hint">
+            <div class="lab"><span class="label" id="vr-label">转速按几伏标</span><button type="button" class="help" aria-controls="vr-hint" aria-label="转速按几伏标怎么选">?</button></div>
+            <div class="ctl">
+              <div class="seg">
+                <label><input type="radio" name="vr" value="7.4"><span>7.4V</span></label>
+                <label><input type="radio" name="vr" value="11.1" checked><span>11.1V</span></label>
+                <label><input type="radio" name="vr" value="custom"><span>其他</span></label>
+              </div>
+              <div class="inputwrap small custom" id="vr-custom-wrap" hidden><input id="vr-custom" type="text" inputmode="decimal" placeholder="如 8.4" aria-label="转速对应的电压" aria-describedby="vr-err"><span class="suffix">V</span></div>
+              <p class="err" id="vr-err" hidden></p>
+              <p class="hint" id="vr-hint" hidden>速凌、超力、驰海等国产马达一般按 11.1V 标。商品页写了两个转速的，转速填 11.1V 那个数。按 8.4V 标的选“其他”。</p>
             </div>
-            <p class="hint" id="cut-hint">切齿后每发压弹簧的行程短，马达更轻松，射速略高、初速略低。不少 16:1、13:1 齿出厂就切了 1 齿。</p>
           </div>
-          <div class="field">
-            <label class="label" for="meas">实测校准：我测到的射速</label>
-            <div class="inputwrap small" id="meas-wrap"><input id="meas" type="text" inputmode="decimal" placeholder="不填也行，如 30" aria-describedby="meas-err meas-anchor meas-hint"><span class="suffix">发/秒</span></div>
-            <p class="err" id="meas-err" hidden></p>
-            <p class="hint" id="meas-anchor" hidden></p>
-            <p class="hint" id="meas-hint">按现在选的配置填。用测速器的 RPS 功能连发几秒取平均，或手机录音数波形；测速器显示每分钟发数的，除以 60 再填。填了以后用你的实测修正估算，再换齿比、换电压也按它换算，但仍是估算。</p>
+
+          <div class="field" role="radiogroup" aria-labelledby="gr-label" aria-describedby="gr-hint">
+            <div class="lab"><span class="label" id="gr-label">齿比</span><button type="button" class="help" aria-controls="gr-hint" aria-label="齿比怎么选">?</button></div>
+            <div class="ctl">
+              <div class="seg grid" id="gr-seg"></div>
+              <div id="gr-custom-box" hidden>
+                <div class="inputwrap small custom" id="gr-custom-wrap"><input id="gr-custom" type="text" inputmode="decimal" placeholder="如 20 或 20.5" aria-label="自定义齿比" aria-describedby="gr-err"><span class="suffix">: 1</span></div>
+                <label class="check"><input type="checkbox" id="gr-dsg">双扇齿或三扇齿（齿比按每发折算填）</label>
+              </div>
+              <p class="err" id="gr-err" hidden></p>
+              <p class="hint" id="gr-hint" hidden></p>
+            </div>
           </div>
-        </div>
-      </details>
-    </form>
 
-    <div class="result card" id="result">
-      <h2 class="eyebrow" id="est-label">估算射速</h2>
-      <div class="big" id="big"><span class="approx">约</span><span class="num" id="est">--</span><span class="u">发/秒</span></div>
-      <p class="meta" id="range">&nbsp;</p>
-      <p class="note" id="basis-note">&nbsp;</p>
-      <p class="theory" id="theo-line">按标称电压算的空载射速 <b id="theo">--</b> 发/秒（满电时实际可略高）</p>
-      <details class="calc"><summary>计算过程</summary><div class="steps" id="steps"></div></details>
-      <ul class="warnings" id="warnings"></ul>
-      <div class="actions"><button type="button" class="btn" id="share">复制这组参数的链接</button><span class="status" id="share-status" role="status"></span></div>
-    </div>
-  </div>
+          <div class="field" role="radiogroup" aria-labelledby="vb-label" aria-describedby="vb-hint">
+            <div class="lab"><span class="label" id="vb-label">电池电压</span><button type="button" class="help" aria-controls="vb-hint" aria-label="电池电压怎么选">?</button></div>
+            <div class="ctl">
+              <div class="seg">
+                <label><input type="radio" name="vb" value="7.4"><span>7.4V<small>2 节锂电</small></span></label>
+                <label><input type="radio" name="vb" value="11.1" checked><span>11.1V<small>3 节锂电</small></span></label>
+                <label><input type="radio" name="vb" value="custom"><span>其他</span></label>
+              </div>
+              <div class="inputwrap small custom" id="vb-custom-wrap" hidden><input id="vb-custom" type="text" inputmode="decimal" placeholder="如 9.6" aria-label="电池电压" aria-describedby="vb-err"><span class="suffix">V</span></div>
+              <p class="err" id="vb-err" hidden></p>
+              <p class="hint" id="vb-hint" hidden>按标称电压选，不是满电电压。镍氢 8.4V / 9.6V、磷酸铁锂 6.4V / 9.6V（也有标 6.6V / 9.9V）选“其他”填。</p>
+            </div>
+          </div>
 
-  <section class="card gap" aria-labelledby="matrix-title">
-    <h2 id="matrix-title">换齿比、换电池会怎样</h2>
-    <p class="hint" id="matrix-note">&nbsp;</p>
-    <div class="table-wrap"><table id="matrix"></table></div>
-    <p class="hint" id="matrix-foot"></p>
-  </section>
+          <div class="field" role="radiogroup" aria-labelledby="bt-label" aria-describedby="bt-hint">
+            <div class="lab"><span class="label" id="bt-label">电池类型</span><button type="button" class="help" aria-controls="bt-hint" aria-label="电池类型怎么选">?</button></div>
+            <div class="ctl">
+              <div class="seg">
+                <label><input type="radio" name="bt" value="lipo" checked><span>航模锂电<small>软包 25C+</small></span></label>
+                <label><input type="radio" name="bt" value="li18650"><span>18650<small>原装多是这种</small></span></label>
+                <label><input type="radio" name="bt" value="nimh"><span>镍氢</span></label>
+              </div>
+              <p class="hint" id="bt-hint" hidden>放电差的电池打起来掉压多，射速低。20A 以上的好 18650、磷酸铁锂，都选“航模锂电”。</p>
+            </div>
+          </div>
 
-  <section class="card notes gap" aria-labelledby="how-title">
-    <h2 id="how-title">射速是怎么算的</h2>
-    <p class="hint">空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60，再乘带载系数。系数按 40 组公开实测拟合，误差约 ±9%。</p>
-    <details class="fold"><summary><h3 class="sumh">公式细节</h3></summary>
-    <ol>
+          <div class="field" role="radiogroup" aria-labelledby="mt-label">
+            <div class="lab"><span class="label" id="mt-label">马达类型</span></div>
+            <div class="ctl">
+              <div class="seg">
+                <label><input type="radio" name="mt" value="brushed"><span>有刷</span></label>
+                <label><input type="radio" name="mt" value="brushless" checked><span>无刷</span></label>
+              </div>
+            </div>
+          </div>
+
+          <details class="more" id="more">
+            <summary>更多设置<span class="sub">弹簧、切齿、实测校准</span></summary>
+            <div class="inner">
+              <div class="field" role="radiogroup" aria-labelledby="sp-label" aria-describedby="sp-dsg sp-hint">
+                <div class="lab"><span class="label" id="sp-label">弹簧</span><button type="button" class="help" aria-controls="sp-hint" aria-label="弹簧怎么选">?</button></div>
+                <div class="ctl">
+                  <div class="seg grid" id="sp-seg">
+                    <label><input type="radio" name="sp" value="unknown" checked><span>不清楚</span></label>
+                    <label><input type="radio" name="sp" value="m80"><span>M80<small>及以下</small></span></label>
+                    <label><input type="radio" name="sp" value="m90"><span>M90</span></label>
+                    <label><input type="radio" name="sp" value="m100"><span>M100</span></label>
+                    <label><input type="radio" name="sp" value="m110"><span>M110</span></label>
+                    <label><input type="radio" name="sp" value="m120"><span>M120</span></label>
+                    <label><input type="radio" name="sp" value="m130"><span>M130<small>及以上</small></span></label>
+                  </div>
+                  <p class="hint" id="sp-dsg" hidden>双扇齿的弹簧要硬一倍左右，弹簧和切齿两项不参与计算。</p>
+                  <p class="hint" id="sp-hint" hidden></p>
+                </div>
+              </div>
+              <div class="field" role="radiogroup" aria-labelledby="cut-label" aria-describedby="cut-hint">
+                <div class="lab"><span class="label" id="cut-label">扇齿切齿</span><button type="button" class="help" aria-controls="cut-hint" aria-label="切齿是什么">?</button></div>
+                <div class="ctl">
+                  <div class="seg grid" id="cut-seg">
+                    <label><input type="radio" name="cut" value="0" checked><span>不切</span></label>
+                    <label><input type="radio" name="cut" value="1"><span>1 齿</span></label>
+                    <label><input type="radio" name="cut" value="2"><span>2 齿</span></label>
+                    <label><input type="radio" name="cut" value="3"><span>3 齿</span></label>
+                    <label><input type="radio" name="cut" value="4"><span>4 齿</span></label>
+                  </div>
+                  <p class="hint" id="cut-hint" hidden>切齿后每发压弹簧的行程短，马达更轻松，射速略高、初速略低。不少 16:1、13:1 齿出厂就切了 1 齿。</p>
+                </div>
+              </div>
+              <div class="field">
+                <div class="lab"><label class="label" for="meas">实测射速</label><button type="button" class="help" aria-controls="meas-hint" aria-label="实测射速怎么测、怎么用">?</button><span class="sub">用来校准，可不填</span></div>
+                <div class="ctl">
+                  <div class="inputwrap small" id="meas-wrap"><input id="meas" type="text" inputmode="decimal" placeholder="按现在的配置填，如 30" aria-describedby="meas-err meas-anchor meas-hint"><span class="suffix">发/秒</span></div>
+                  <p class="err" id="meas-err" hidden></p>
+                  <p class="hint" id="meas-anchor" hidden></p>
+                  <p class="hint" id="meas-hint" hidden>按现在选的配置填。用测速器的 RPS 功能连发几秒取平均，或手机录音数波形；测速器显示每分钟发数的，除以 60 再填。填了以后用你的实测修正估算，再换齿比、换电压也按它换算，但仍是估算。</p>
+                </div>
+              </div>
+            </div>
+          </details>
+        </form>
+
+        <section class="card o4" aria-labelledby="matrix-title">
+          <h2 id="matrix-title">换齿比、换电池会怎样</h2>
+          <p class="lead" id="matrix-note">&nbsp;</p>
+          <div class="table-wrap"><table id="matrix"></table></div>
+          <p class="note" id="matrix-foot" hidden></p>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card hero o1" id="result" aria-labelledby="est-label">
+          <h2 class="eyebrow" id="est-label">估算结果</h2>
+          <div class="big" id="big"><span class="approx">约</span><span class="num" id="est">--</span><span class="u">发/秒</span></div>
+          <p class="msg" id="range" hidden></p>
+          <div class="scale" id="r-scale" aria-hidden="true"></div>
+          <dl class="stats" id="stats"></dl>
+          <p class="note" id="basis-note">&nbsp;</p>
+        </section>
+
+        <section class="card more-card o3" aria-label="提示和计算过程">
+          <ul class="warnings" id="warnings"></ul>
+          <div class="rows"><details class="calc"><summary><h3>计算过程</h3></summary><div class="steps" id="steps"></div></details></div>
+        </section>
+
+        <section class="card notes o5" aria-labelledby="how-title">
+          <h2 id="how-title">射速是怎么算的</h2>
+          <p class="lead">空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60，再乘带载系数。系数按 40 组公开实测拟合，误差约 ±9%。</p>
+          <div class="rows">
+            <details><summary><h3>公式细节</h3></summary><ol>
       <li>扇齿转一圈打一发（双扇齿两发）。齿比 18.72:1 就是马达转 18.72 圈、扇齿转一圈。所以 <b>空载射速 = 转速 × (电池电压 ÷ 转速标称电压) ÷ 齿比 ÷ 60</b>。</li>
       <li>马达转速和电压基本成正比：按 11.1V 标 40K 的马达，接 7.4V 空载约 26.7K。</li>
       <li><b>估算射速 = 空载射速 × 带载系数，带载系数 = 1.10 − 负载项</b>。1.10 主要来自电量充足时电池比标称电压高（3 节锂电满电 12.6V，比 11.1V 高 13.5%）。</li>
       <li>负载项 = 马达系数（无刷 0.14，有刷 0.27）× (18.72 ÷ 齿比) × 弹簧项 × 切齿项 × 电池项（航模锂电 1，18650、镍氢 1.3）× (11.1 ÷ 电池电压) 的 0.25 次方。弹簧项 = (弹簧 M 数 ÷ 95) 的平方（有刷用 1.5 次方）；切齿项 = 1 − 0.15 × 切掉的齿数。齿比越偏高速、弹簧越硬、电池越差、电压越低，负载项越大。有刷的马达系数约是无刷的两倍，这是多数情况，好的有刷马达也能接近无刷。</li>
-    </ol>
-    </details>
-    <details class="fold"><summary><h3 class="sumh">这些系数从哪来</h3></summary>
-    <p>用 40 组公开数据做最小二乘拟合（无刷 26 组、有刷 14 组），对数误差约 ±9%。40 组里注明测量方式（测速器、录音、对照实验）的约四分之一，5 组是厂家或商家标称，其余没说怎么测；约三分之一的电池电压或标称电压是按常见情况补的。电池系数 1.3 和弹簧的平方关系是按少量对比数据设定的，不是拟合出来的。拟合用的实测约九成落在页面给的常见范围内。</p>
-    <p>同样 11.1V 航模锂电、18:1 不切齿、M90 左右的弹簧，本页无刷的带载系数约 0.97，有刷约 0.85。水弹 18:1 不切齿的实测多在 0.87–0.94，所以这种配置本页可能偏高几个百分点；16:1 反过来，实测常比本页快 5%–10%。同一把枪 7.4V 换 11.1V，实测射速多在 1.5 倍上下（1.2–1.75 都有），本页算出来约 1.5–1.55 倍。</p>
-    </details>
-    <details class="fold"><summary><h3 class="sumh">算不准的地方</h3></summary>
-    <ul>
+    </ol></details>
+            <details><summary><h3>这些系数从哪来</h3></summary><div><p>用 40 组公开数据做最小二乘拟合（无刷 26 组、有刷 14 组），对数误差约 ±9%。40 组里注明测量方式（测速器、录音、对照实验）的约四分之一，5 组是厂家或商家标称，其余没说怎么测；约三分之一的电池电压或标称电压是按常见情况补的。电池系数 1.3 和弹簧的平方关系是按少量对比数据设定的，不是拟合出来的。拟合用的实测约九成落在页面给的常见范围内。</p>
+    <p>同样 11.1V 航模锂电、18:1 不切齿、M90 左右的弹簧，本页无刷的带载系数约 0.97，有刷约 0.85。水弹 18:1 不切齿的实测多在 0.87–0.94，所以这种配置本页可能偏高几个百分点；16:1 反过来，实测常比本页快 5%–10%。同一把枪 7.4V 换 11.1V，实测射速多在 1.5 倍上下（1.2–1.75 都有），本页算出来约 1.5–1.55 倍。</p></div></details>
+            <details><summary><h3>算不准的地方</h3></summary><ul>
       <li>转速标法：国产水弹马达多按 11.1V 空载标，但个体差 ±10% 很常见，杂牌可能虚标；进口 BB 马达有的按 8.4V 标，有的不写。标称电压选错一档，结果差三分之一到一半。</li>
       <li>电量：满电时最快，电量下去会慢一截。本页按电量充足算，范围下限大致对应电量一般或电池偏弱。</li>
       <li>火控：装了火控并设了射速上限、或带软启动的，以火控为准。</li>
       <li>供弹：水弹还受弹匣和推嘴限制。约 30 发/秒以上很多原装弹匣会供不上，40 发/秒以上一般要压力弹匣，波箱转得再快也会空打。</li>
       <li>装配：齿轮垫片、润滑、气密、线材都会影响。想要准，就实测一次，填到“实测校准”。</li>
-    </ul>
-    </details>
-    <details class="fold"><summary><h3 class="sumh">主要参考</h3></summary>
-    <ul class="refs">
+    </ul></details>
+            <details><summary><h3>主要参考</h3></summary><ul class="refs">
       <li><a href="https://bbs.sdgun.com.cn/thread-2583848-1-1.html" rel="noopener" target="_blank">SDGun：速凌入门无刷 28000，13:1 / 16:1 / 18:1 和 M100–M160 弹簧对照实测</a></li>
       <li><a href="http://bbs.sdgun.com.cn/forum.php?mod=viewthread&amp;page=1&amp;tid=1175204" rel="noopener" target="_blank">SDGun：速凌超薄无刷 43000 + 18:1 + M90，测速器 34–35 发/秒</a></li>
       <li><a href="http://bbs.sdgun.com.cn/archiver/tid-1646162.html" rel="noopener" target="_blank">SDGun：双扇齿 9:1 实测（34000–60000 转）</a></li>
@@ -410,103 +448,124 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
       <li><a href="https://airsoft-forums.uk/goto/post?id=150765" rel="noopener" target="_blank">airsoft-forums.uk：四款有刷马达在同一把水弹里的录音实测</a></li>
       <li><a href="https://www.airsoftsociety.com/threads/t238-brushless-motor-review.167246/page-2" rel="noopener" target="_blank">airsoftsociety：T238 无刷 33K，7.4V / 11.1V 实测</a></li>
       <li><a href="https://airsoftstation.com/airsoft-station-blog/brushless-motor-rpm-guide-for-airsoft-aegs/" rel="noopener" target="_blank">Airsoft Station：无刷马达带载转速测试（7.4V / 9.6V / 11.1V）</a></li>
-    </ul>
-    </details>
-  </section>
-
-  </div>
-
-  <section class="card gap" id="energy" aria-labelledby="energy-title">
-    <h2 id="energy-title">按初速算比动能</h2>
-    <p class="hint">枪口比动能 = 每发水弹的动能 ÷ 水弹的横截面积，单位 J/cm²。它和射速无关，只看初速和水弹有多重、多大。</p>
-    <div class="egrid">
-      <form id="eform" autocomplete="off" novalidate>
-        <div class="field">
-          <label class="label" for="ev">初速</label>
-          <div class="inputwrap" id="ev-wrap"><input id="ev" type="text" inputmode="decimal" value="70" placeholder="如 70" aria-describedby="ev-err ev-warn ev-hint"><span class="suffix" id="ev-unit-label">m/s</span></div>
-          <p class="e-inline" id="e-inline" aria-hidden="true"></p>
-          <div class="seg unit" role="radiogroup" aria-label="初速单位">
-            <label><input type="radio" name="evu" value="ms" checked><span>m/s</span></label>
-            <label><input type="radio" name="evu" value="fps"><span>fps</span></label>
+    </ul></details>
           </div>
-          <div class="chips" id="ev-chips">
-            <button type="button" data-v="60">60<span class="sr-only"> m/s</span></button>
-            <button type="button" data-v="65">65<span class="sr-only"> m/s</span></button>
-            <button type="button" data-v="70">70<span class="sr-only"> m/s</span></button>
-            <button type="button" data-v="75">75<span class="sr-only"> m/s</span></button>
-            <button type="button" data-v="80">80<span class="sr-only"> m/s</span></button>
-            <button type="button" data-v="85">85<span class="sr-only"> m/s</span></button>
-          </div>
-          <p class="err" id="ev-err" hidden></p>
-          <p class="ewarn" id="ev-warn" hidden><span id="ev-warn-text"></span> <button type="button" class="linkbtn" id="ev-warn-btn"></button></p>
-          <p class="hint" id="ev-hint">填测速器的跑分（显示 fps 的选 fps）。鉴定按离枪口 30&nbsp;cm 处、每组 3 发里最快的一发算，所以填你测到最快的那一发，不要填平均值。</p>
-        </div>
-        <div class="field" role="radiogroup" aria-labelledby="ed-label" aria-describedby="ed-hint">
-          <div class="label" id="ed-label">水弹直径（mm）</div>
-          <div class="seg grid" id="ed-seg">
-            <label><input type="radio" name="ed" value="7"><span>7.0</span></label>
-            <label><input type="radio" name="ed" value="7.2"><span>7.2</span></label>
-            <label><input type="radio" name="ed" value="7.3" checked><span>7.3</span></label>
-            <label><input type="radio" name="ed" value="7.5"><span>7.5</span></label>
-            <label><input type="radio" name="ed" value="8"><span>8.0</span></label>
-            <label><input type="radio" name="ed" value="custom"><span>其他</span></label>
-          </div>
-          <div class="inputwrap small custom" id="ed-custom-wrap" hidden><input id="ed-custom" type="text" inputmode="decimal" placeholder="如 7.4" aria-label="水弹直径" aria-describedby="ed-err"><span class="suffix">mm</span></div>
-          <p class="err" id="ed-err" hidden></p>
-          <p class="hint" id="ed-hint">不清楚就选 7.3（国产主流 7.2–7.3，泡久了约 7.5）。要量就用卡尺轻夹几颗取平均，别夹扁。水弹比枪管内径大、会被挤小的，选“我称过”填实际重量，直径填内径。</p>
-        </div>
-        <div class="field" role="radiogroup" aria-labelledby="em-label" aria-describedby="em-hint">
-          <div class="label" id="em-label">每颗重量</div>
-          <div class="seg">
-            <label><input type="radio" name="emm" value="auto" checked><span>按直径估算</span></label>
-            <label><input type="radio" name="emm" value="measured"><span>我称过</span></label>
-          </div>
-          <div class="inputwrap small custom" id="em-wrap" hidden><input id="em" type="text" inputmode="decimal" placeholder="如 0.21" aria-label="每颗水弹重量" aria-describedby="em-err"><span class="suffix">g/颗</span></div>
-          <p class="err" id="em-err" hidden></p>
-          <p class="hint" id="em-hint"></p>
-        </div>
-      </form>
-      <div class="eresult" id="eresult">
-        <h3 class="eyebrow">枪口比动能</h3>
-        <div class="big"><span class="num" id="e-val">--</span><span class="u">J/cm²</span></div>
-        <p class="meta" id="e-meta">&nbsp;</p>
-        <p class="e2" id="e-heavy" hidden></p>
-        <p class="ewarn" id="e-mass-note" hidden></p>
-        <div class="ebar" aria-hidden="true">
-          <div class="tick t1" style="left:25.3%"><span>0.16 玩具枪上限</span></div>
-          <div class="tick t2" style="left:84.9%"><span>1.8 枪支线</span></div>
-          <div class="dot heavy" id="e-dot-h" hidden></div>
-          <div class="dot" id="e-dot"></div>
-        </div>
-        <p class="ezone" id="e-zone">&nbsp;</p>
-        <p class="note" id="e-rev">&nbsp;</p>
-        <div class="actions"><button type="button" class="btn" id="eshare">复制比动能这组参数的链接</button><span class="status" id="eshare-status" role="status"></span></div>
+        </section>
       </div>
     </div>
-    <h3>同一颗水弹，不同初速</h3>
-    <p class="hint">单位 J/cm²。蓝框是你填的初速，红字是达到 1.8 的。</p>
-    <div class="table-wrap"><table id="etable"></table></div>
-    <p class="caveat"><b>这里只按公式算数，不是法律意见。</b>鉴定按离枪口 30&nbsp;cm、每组 3 发里最快的一发算，有时改用 BB 弹或硬弹测，结果可能比这里算的高很多。达到 1.8&nbsp;J/cm² 会被认定为枪支，两支以上就可能构成犯罪；制造、销售仿真枪也违法。</p>
-    <details class="fold"><summary><h3 class="sumh">0.16 和 1.8 这两个数从哪来</h3></summary>
-    <ul class="law">
+  </div>
+
+  <div class="view" id="energy">
+    <header class="head">
+      <h1>比动能计算</h1>
+      <p>枪口比动能 = 每发动能 ÷ 水弹横截面积。只看初速和水弹有多重、多大，和射速无关。</p>
+    </header>
+    <div class="layout">
+      <div class="col">
+        <form class="card o2" id="eform" autocomplete="off" novalidate>
+          <div class="field big-field">
+            <div class="lab"><label class="label" for="ev">初速</label><button type="button" class="help" aria-controls="ev-hint" aria-label="初速怎么填">?</button><span class="sub">填最快的一发</span></div>
+            <div class="ctl">
+              <div class="inputwrap" id="ev-wrap"><input id="ev" type="text" inputmode="decimal" value="70" placeholder="如 70" aria-describedby="ev-err ev-warn ev-hint">
+                <div class="seg unit" role="radiogroup" aria-label="初速单位">
+                  <label><input type="radio" name="evu" value="ms" checked><span>m/s</span></label>
+                  <label><input type="radio" name="evu" value="fps"><span>fps</span></label>
+                </div>
+              </div>
+              <div class="chips" id="ev-chips">
+                <button type="button" data-v="60">60<span class="sr-only"> m/s</span></button>
+                <button type="button" data-v="65">65<span class="sr-only"> m/s</span></button>
+                <button type="button" data-v="70">70<span class="sr-only"> m/s</span></button>
+                <button type="button" data-v="75">75<span class="sr-only"> m/s</span></button>
+                <button type="button" data-v="80">80<span class="sr-only"> m/s</span></button>
+                <button type="button" data-v="85">85<span class="sr-only"> m/s</span></button>
+              </div>
+              <p class="err" id="ev-err" hidden></p>
+              <p class="ewarn" id="ev-warn" hidden><span id="ev-warn-text"></span> <button type="button" class="linkbtn" id="ev-warn-btn"></button></p>
+              <p class="hint" id="ev-hint" hidden>填测速器的跑分（显示 fps 的选 fps）。鉴定按离枪口 30&nbsp;cm 处、每组 3&nbsp;发里最快的一发算，所以填你测到最快的那一发，不要填平均值。</p>
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="ed-label" aria-describedby="ed-hint">
+            <div class="lab"><span class="label" id="ed-label">水弹直径</span><button type="button" class="help" aria-controls="ed-hint" aria-label="水弹直径怎么选">?</button><span class="sub">毫米</span></div>
+            <div class="ctl">
+              <div class="seg grid" id="ed-seg">
+                <label><input type="radio" name="ed" value="7"><span>7.0</span></label>
+                <label><input type="radio" name="ed" value="7.2"><span>7.2</span></label>
+                <label><input type="radio" name="ed" value="7.3" checked><span>7.3</span></label>
+                <label><input type="radio" name="ed" value="7.5"><span>7.5</span></label>
+                <label><input type="radio" name="ed" value="8"><span>8.0</span></label>
+                <label><input type="radio" name="ed" value="custom"><span>其他</span></label>
+              </div>
+              <div class="inputwrap small custom" id="ed-custom-wrap" hidden><input id="ed-custom" type="text" inputmode="decimal" placeholder="如 7.4" aria-label="水弹直径" aria-describedby="ed-err"><span class="suffix">mm</span></div>
+              <p class="err" id="ed-err" hidden></p>
+              <p class="hint" id="ed-hint" hidden>不清楚就选 7.3（国产主流 7.2–7.3，泡久了约 7.5）。要量就用卡尺轻夹几颗取平均，别夹扁。水弹比枪管内径大、会被挤小的，选“我称过”填实际重量，直径填内径。</p>
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="em-label" aria-describedby="em-hint">
+            <div class="lab"><span class="label" id="em-label">每颗重量</span><button type="button" class="help" aria-controls="em-hint" aria-label="每颗重量怎么填">?</button></div>
+            <div class="ctl">
+              <div class="seg">
+                <label><input type="radio" name="emm" value="auto" checked><span>按直径估算</span></label>
+                <label><input type="radio" name="emm" value="measured"><span>我称过</span></label>
+              </div>
+              <div class="inputwrap small custom" id="em-wrap" hidden><input id="em" type="text" inputmode="decimal" placeholder="如 0.21" aria-label="每颗水弹重量" aria-describedby="em-err e-mass-note"><span class="suffix">g/颗</span></div>
+              <p class="err" id="em-err" hidden></p>
+              <p class="ewarn" id="e-mass-note" hidden></p>
+              <p class="hint" id="em-hint" hidden></p>
+            </div>
+          </div>
+        </form>
+
+        <section class="card o5" aria-labelledby="etable-title">
+          <h2 id="etable-title">同一颗水弹，不同初速</h2>
+          <p class="lead">比动能，单位 J/cm²。蓝底是你填的初速，红字是达到 1.8 的。</p>
+          <div class="table-wrap"><table id="etable"></table></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <section class="card hero o1" id="eresult" aria-labelledby="e-label">
+          <h2 class="eyebrow" id="e-label">枪口比动能</h2>
+          <div class="big" id="e-big"><span class="num" id="e-val">--</span><span class="u">J/cm²</span></div>
+          <p class="msg" id="e-msg" hidden></p>
+          <div class="scale escale" id="e-scale" aria-hidden="true">
+            <i class="cut" style="left:25.3%"></i><i class="cut" style="left:84.9%"></i>
+            <span class="tick" style="left:25.3%">0.16 玩具枪上限</span><span class="tick" style="left:84.9%">1.8 枪支线</span>
+            <i class="tri" id="e-dot-h" hidden></i><i class="dot" id="e-dot"></i>
+          </div>
+          <p class="pill" id="e-pill" hidden></p>
+        </section>
+
+        <section class="card o3" id="e-more" aria-label="说明和细节">
+          <p class="ezone" id="e-zone"></p>
+          <table class="kv" id="e-detail"></table>
+          <p class="note" id="e-foot"></p>
+        </section>
+
+        <section class="card o4" aria-labelledby="law-title">
+          <h2 id="law-title">这里只按公式算数，不是法律意见</h2>
+          <p class="caveat">鉴定按离枪口 30&nbsp;cm、每组 3&nbsp;发里最快的一发算，有时改用 BB 弹或硬弹测，结果可能比这里算的高很多。达到 1.8&nbsp;J/cm² 会被认定为枪支，两支以上就可能构成犯罪；制造、销售仿真枪也违法。</p>
+          <div class="rows">
+            <details><summary><h3>0.16 和 1.8 这两个数从哪来</h3></summary><ul class="law">
       <li><b>怎么算：</b>比动能 = 弹丸动能 ÷ 弹丸最大横截面积；以压缩气体为动力的枪（电动、气动、手动的水弹枪都算）按距枪口 30&nbsp;cm 处的速度算（GA/T&nbsp;718—2007《枪支致伤力的法庭科学鉴定判据》）。</li>
       <li><b>≥ 1.8&nbsp;J/cm²（含 1.8）：</b>按公安部《公安机关涉案枪支弹药鉴定工作规定》（公通字〔2019〕30 号，沿用 2010 年的标准），非制式枪支比动能达到这个数的，应认定为枪支。两支以上就可能构成犯罪。</li>
       <li><b>0.16–1.8&nbsp;J/cm²（两端都不含）：</b><a href="http://www.gd.gov.cn/zwgk/wjk/zcfgk/content/post_2719950.html" rel="noopener" target="_blank">公安部《仿真枪认定标准》</a>（公通字〔2008〕8 号）第一条第 1 项：符合枪支构成要件、比动能在这个区间的，可以认定为仿真枪。第 2、3 项看外形、颜色、机构材质和长度，跟比动能无关；三项中符合任何一项，都可以认定为仿真枪。制造、销售仿真枪违法。</li>
       <li><b>≤ 0.16&nbsp;J/cm²：</b>没超过玩具枪的比动能上限。<a href="https://www.gov.cn/zhengce/zhengceku/2021-05/25/content_5611967.htm" rel="noopener" target="_blank">最高法、最高检、公安部 2021 年的通告</a>第七条要求玩具枪比动能不得超过 0.16&nbsp;J/cm²，外形、颜色也不得与制式枪支相同或相似；GB&nbsp;6675.2—2025 对动能超过 0.08&nbsp;J 的弹射玩具也限 1600&nbsp;J/m²（同一个数）。比动能低不等于就是玩具：外形、机构或长度符合《仿真枪认定标准》第 2、3 项的，照样可以认定为仿真枪。同一份通告还提醒不要购买水弹枪。</li>
       <li><b>标“14 岁以上”“弹射模型”的：</b>执行的是模型产品的推荐性国标（GB/T&nbsp;26701），不改变上面这几条线。</li>
-    </ul>
-    </details>
-    <details class="fold"><summary><h3 class="sumh">为什么和鉴定结果可能差很多</h3></summary>
-    <ul class="law">
+    </ul></details>
+            <details><summary><h3>为什么和鉴定结果可能差很多</h3></summary><ul class="law">
       <li>鉴定按 GA/T&nbsp;953—2011：每组 3 发取最快的一发；一把枪能打几种弹丸的，取比动能最大的那种。据律师披露的案子，有的鉴定没用水弹，改用 BB 弹或 7&nbsp;mm 硬弹测，结果可能比用水弹高很多。</li>
       <li>同一把枪多次鉴定能差一倍：<a href="https://www.thepaper.cn/newsDetail_forward_26224677" rel="noopener" target="_blank">甘肃武威水弹枪案</a>里同一支枪测出过 2.38 到 4.61&nbsp;J/cm²。</li>
       <li>测速器自带的 J/cm² 默认按 6&nbsp;mm BB 算，拿来看水弹会高四成多；要把口径改成水弹直径、重量改成水弹重量。</li>
-    </ul>
-    </details>
-  </section>
+    </ul></details>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
 
   <footer><span class="fl">估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。</span><span class="fl">改装别追求初速：国内枪口比动能达到 1.8&nbsp;J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</span></footer>
-</div>
+</main>
 
 <div class="dock hide" id="dock" aria-hidden="true"><span id="dock-main">--</span><span class="s" id="dock-sub"></span></div>
 <p id="sr-live" class="sr-only" aria-live="polite" aria-atomic="true"></p>
@@ -546,6 +605,23 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
   var CUSTOM_INPUT = { vr: 'vr-custom', gr: 'gr-custom', vb: 'vb-custom' };
 
   var $ = function (id) { return document.getElementById(id); };
+  var root = document.documentElement;
+  function view() { return root.classList.contains('v-energy') ? 'energy' : 'rof'; }
+
+  /* 说明平时收起，点问号展开 */
+  function setHelp(id, open) {
+    var b = document.querySelector('.help[aria-controls="' + id + '"]');
+    b.setAttribute('aria-expanded', String(open));
+    $(id).hidden = !open;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.help'), function (b) {
+    b.setAttribute('aria-expanded', 'false');
+    b.addEventListener('click', function () { setHelp(b.getAttribute('aria-controls'), b.getAttribute('aria-expanded') !== 'true'); });
+  });
+
+  /* 标题跟着当前页走 */
+  var titles = { rof: '', energy: '' };
+  function syncTitle() { document.title = titles[view()]; }
   var nf1 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   var nf0 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
   var nf2 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -557,6 +633,8 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
   $('gr-seg').innerHTML = GEARS.map(function (g) {
     return '<label><input type="radio" name="gr" value="' + g.v + '"' + (g.v === 18.72 ? ' checked' : '') + '><span>' + g.label + '<small>' + g.name + '</small></span></label>';
   }).join('') + '<label><input type="radio" name="gr" value="custom"><span>其他</span></label>';
+
+  var dock = { rof: ['--', ''], energy: ['--', ''] };   // 浮条内容：[主, 副]
 
   /* ----- 解析 ----- */
   function norm(s) {
@@ -758,16 +836,30 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     $('gr-hint').textContent = nb(gh);
     $('sp-seg').classList.toggle('dim', st.dsg);
     $('cut-seg').classList.toggle('dim', st.dsg);
-    $('sp-hint').textContent = nb(st.dsg
-      ? '双扇齿的弹簧要硬一倍左右，弹簧和切齿两项不参与计算。'
-      : '弹簧越硬射速越低，不清楚就按 M90 算。按线径买的：1.3 mm 大约 M90–M95；原装 1.1–1.2 mm（锦明 J8 是 1.1，AK105、司马 M4 是 1.2）更软，选“M80 及以下”。');
+    $('sp-dsg').hidden = !st.dsg;
+    $('sp-hint').textContent = nb('弹簧越硬射速越低，不清楚就按 M90 算。按线径买的：1.3 mm 大约 M90–M95；原装 1.1–1.2 mm（锦明 J8 是 1.1，AK105、司马 M4 是 1.2）更软，选“M80 及以下”。');
   }
 
-  function setResultText(big, nonum, range, note) {
+  function setResultText(big, nonum, msg, note) {
     $('result').classList.toggle('nonum', nonum);
     $('est').textContent = big;
-    $('range').innerHTML = range || '&nbsp;';
+    $('range').hidden = !msg;
+    $('range').textContent = msg || '';
+    $('basis-note').hidden = !note;
     $('basis-note').textContent = note || '';
+  }
+  function stat(name, value, unit) { return '<div><dt>' + name + '</dt><dd>' + value + '<small>' + unit + '</small></dd></div>'; }
+  /* 刻度条：蓝色一段是常见范围，圆点是估算值 */
+  function drawScale(r) {
+    $('r-scale').hidden = !r;
+    if (!r) return;
+    var max = r.hi <= 60 ? 60 : (r.hi <= 100 ? 100 : 200), step = max === 60 ? 20 : (max === 100 ? 25 : 50), h = '';
+    var x = function (v) { return Math.min(v / max, 1) * 100; };
+    for (var v = 0; v <= max; v += step) h += '<span class="tick" style="left:' + x(v) + '%">' + v + '</span>';
+    if (!$('r-scale').querySelector('.band')) $('r-scale').innerHTML = '<i class="band"></i><i class="dot"></i><div></div>';
+    $('r-scale').querySelector('.band').style.cssText = 'left:' + x(r.lo) + '%;width:' + (x(r.hi) - x(r.lo)) + '%';
+    $('r-scale').querySelector('.dot').style.left = x(r.mid) + '%';
+    $('r-scale').querySelector('div').innerHTML = h;
   }
 
   var srTimer = null, lastSr = '';
@@ -802,18 +894,19 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
 
     if (mainErr) {
       $('result').classList.add('invalid');
-      $('est-label').textContent = '估算射速';
+      $('est-label').textContent = '估算结果';
       setResultText('--', false, shown ? '有一项没填对，看标红的地方。' : '填好后显示。', '');
-      $('theo').textContent = '--';
+      drawScale(null);
+      $('stats').hidden = true;
       $('steps').textContent = shown ? '先把标红的项填好。' : '填好后显示。';
       $('warnings').innerHTML = '';
       $('matrix').innerHTML = '';
       $('matrix-note').innerHTML = '&nbsp;';
-      $('matrix-foot').textContent = '';
-      $('dock-main').textContent = '--';
-      $('dock-sub').textContent = shown ? '有一项没填对' : '填好后显示';
+      $('matrix-foot').hidden = true;
+      dock.rof[0] = '--';
+      dock.rof[1] = shown ? '有一项没填对' : '填好后显示'; drawDock();
       $('meas-anchor').hidden = true;
-      document.title = '水弹射速、比动能计算器';
+      titles.rof = '水弹射速、比动能计算器'; syncTitle();
       announce('');
       return;
     }
@@ -829,22 +922,26 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     else anc.hidden = true;
 
     /* 主结果 */
-    $('est-label').innerHTML = cal ? '估算射速<span class="badge">已按实测校准</span>' : '估算射速';
+    $('est-label').innerHTML = cal ? '估算结果<span class="badge">已按实测校准</span>' : '估算结果';
     var note = cal
       ? (r.anchor ? '就是你填的实测值。' : '按你在 ' + cfgText(cal.a) + ' 下实测的 ' + fmtRps(cal.a.meas) + ' 发/秒换算，仍是估算。')
       : '按电量充足时估算；拟合用的实测约九成落在常见范围内。';
+    var theoStat = stat('空载', nf1.format(r.theo), '发/秒');
     if (r.stall) {
       setResultText('带不动', true, '马达很可能拉不动这根弹簧，会卡住或打得很慢。', note);
+      drawScale(null);
+      $('stats').innerHTML = theoStat;
     } else {
-      setResultText(fmtRps(r.mid), false,
-        (r.anchor ? '实测 <b>' + fmtRps(r.mid) + '</b> 发/秒' : '常见范围 <b>' + fmtRps(r.lo) + '–' + fmtRps(r.hi) + '</b> 发/秒') +
-        ' · 约 <b>' + nfPlain.format(Math.round(r.mid * 60 / 100) * 100) + '</b> 发/分', note);
+      setResultText(fmtRps(r.mid), false, '', note);
+      drawScale(r);
+      $('stats').innerHTML = (r.anchor ? stat('实测', fmtRps(r.mid), '发/秒') : stat('常见范围', fmtRps(r.lo) + '–' + fmtRps(r.hi), '发/秒')) +
+        stat('每分钟', nfPlain.format(Math.round(r.mid * 60 / 100) * 100), '发') + theoStat;
     }
-    $('theo').textContent = nf1.format(r.theo);
+    $('stats').hidden = false;
 
     /* 计算过程 */
     var lp = r.lp, steps = '';
-    steps += '<p>空载射速 = ' + nf0.format(st.rpm) + ' 转/分 × (' + fmtV(st.vb) + 'V ÷ ' + fmtV(st.vr) + 'V) ÷ ' + fmtV(st.gr) + ' ÷ 60 = <b>' + nf1.format(r.theo) + '</b> 发/秒</p>';
+    steps += '<p>空载射速 = ' + nf0.format(st.rpm) + ' 转/分 × (' + fmtV(st.vb) + 'V ÷ ' + fmtV(st.vr) + 'V) ÷ ' + fmtV(st.gr) + ' ÷ 60 = <b>' + nf1.format(r.theo) + '</b> 发/秒 <span class="sub">（按标称电压算，满电时实际可略高）</span></p>';
     if (cal) {
       steps += '<p>实测校准：在 ' + cfgText(cal.a) + ' 下实测 ' + fmtRps(cal.a.meas) + ' 发/秒，当时空载射速 ' + nf1.format(cal.theoA) + '，带载系数 = ' + fmtRps(cal.a.meas) + ' ÷ ' + nf1.format(cal.theoA) + ' = <b>' + nf2.format(cal.k) + '</b></p>';
       if (!r.anchor) {
@@ -889,16 +986,22 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
         w.push('接近或超过 30 发/秒：很多原装弹匣会供不上，尼龙波箱容易坏；全行程容易提前咬合，常见做法是切齿（30 发切 1 齿、35 发切 2 齿）、加延时器。');
       }
     }
-    var wHtml = w.map(function (t) { return '<li>' + nb(t).replace(/\u00a0/g, '&nbsp;') + '</li>'; }).join('');
+    var wHtml = w.map(function (t) {                       // 冒号前面的当小标题
+      var i = t.indexOf('：');
+      if (i > 0 && i < 32) t = '<b>' + t.slice(0, i) + '</b>' + t.slice(i + 1);
+      return '<li>' + nb(t).replace(/\u00a0/g, '&nbsp;') + '</li>';
+    }).join('');
     if ($('warnings').innerHTML !== wHtml) $('warnings').innerHTML = wHtml;
 
     renderMatrix(st, cal);
 
-    $('dock-main').innerHTML = r.stall ? '带不动' : '约 <b>' + fmtRps(r.mid) + '</b> 发/秒';
-    $('dock-sub').textContent = r.stall ? '' : (r.anchor ? '实测值' : '范围 ' + fmtRps(r.lo) + '–' + fmtRps(r.hi)) + ' · 空载 ' + nf1.format(r.theo);
+    dock.rof[0] = r.stall ? '带不动' : '约 <b>' + fmtRps(r.mid) + '</b> 发/秒';
+    dock.rof[1] = r.stall ? '' : (r.anchor ? '实测值' : '范围 ' + fmtRps(r.lo) + '–' + fmtRps(r.hi)) + ' · 空载 ' + nf1.format(r.theo);
+    drawDock();
 
-    document.title = (r.stall ? '带不动' : '约 ' + fmtRps(r.mid) + ' 发/秒') + '：' + fmtV(st.rpm / 1000) + 'K ' + MOTOR_NAME[st.mt] + ' ' + gearName(st.gr, st.dsg) + ' ' + fmtV(st.vb) + 'V｜水弹射速、比动能计算器';
-    announce(r.stall ? '这个组合马达可能带不动。' : '估算约 ' + fmtRps(r.mid) + ' 发每秒' + (r.anchor ? '。' : '，常见范围 ' + fmtRps(r.lo) + ' 到 ' + fmtRps(r.hi) + '。') + (w.length ? '有 ' + w.length + ' 条提示。' : ''));
+    titles.rof = (r.stall ? '带不动' : '约 ' + fmtRps(r.mid) + ' 发/秒') + '：' + fmtV(st.rpm / 1000) + 'K ' + MOTOR_NAME[st.mt] + ' ' + gearName(st.gr, st.dsg) + ' ' + fmtV(st.vb) + 'V｜水弹射速、比动能计算器';
+    syncTitle();
+    if (view() === 'rof') announce(r.stall ? '这个组合马达可能带不动。' : '估算约 ' + fmtRps(r.mid) + ' 发每秒' + (r.anchor ? '。' : '，常见范围 ' + fmtRps(r.lo) + ' 到 ' + fmtRps(r.hi) + '。') + (w.length ? '有 ' + w.length + ' 条提示。' : ''));
     scheduleUrl();
   }
 
@@ -906,14 +1009,14 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var vols = st.bt === 'nimh' ? [8.4, 9.6] : [7.4, 11.1];
     if (!vols.some(function (v) { return near(v, st.vb); })) vols.push(st.vb);
     vols.sort(function (a, b) { return a - b; });
-    var rows = GEARS.map(function (g) { return { v: g.v, label: g.label, sub: g.name + ' · ' + fmtV(g.v), dsg: !!g.dsg }; });
+    var rows = GEARS.map(function (g) { return { v: g.v, label: g.label, sub: g.name + ' ' + fmtV(g.v), dsg: !!g.dsg }; });
     if (!rows.some(function (g) { return near(g.v, st.gr) && g.dsg === st.dsg; })) {
       rows.push({ v: st.gr, label: fmtV(st.gr) + '（你填的）', sub: st.dsg ? '双扇齿' : '', dsg: st.dsg });
     }
     rows.sort(function (a, b) { return a.v - b.v; });
 
     var head = '<thead><tr><th>齿比</th>' + vols.map(function (v) {
-      return '<th>' + fmtV(v) + 'V<br>' + BT_NAME[st.bt] + '</th>';
+      return '<th>' + fmtV(v) + 'V</th>';
     }).join('') + '</tr></thead>';
     var anyWeak = false;
     var body = '<tbody>' + rows.map(function (g) {
@@ -927,11 +1030,12 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
       }).join('') + '</tr>';
     }).join('') + '</tbody>';
     $('matrix').innerHTML = head + body;
-    $('matrix-note').textContent = '同一个马达（' + fmtV(st.rpm / 1000) + 'K，按 ' + fmtV(st.vr) + 'V 标，' + MOTOR_NAME[st.mt] + '）' + (cal ? '，按你的实测校准' : '') + '，估算射速，单位：发/秒。蓝框是你现在选的。';
+    $('matrix-note').textContent = '同一个马达（' + fmtV(st.rpm / 1000) + 'K，按 ' + fmtV(st.vr) + 'V 标，' + MOTOR_NAME[st.mt] + '）配' + BT_NAME[st.bt] + (cal ? '，按你的实测校准' : '') + '，每秒多少发。蓝底是你现在选的。';
     var foot = [];
     if (anyWeak) foot.push('* 马达很吃力的组合，实际可能更慢，扳机响应也差。');
     if (!st.dsg && (st.sp !== 'unknown' || st.cut > 0)) foot.push('9:1 双扇齿那一行不看弹簧和切齿，按 M90、不切算。');
     $('matrix-foot').textContent = foot.join(' ');
+    $('matrix-foot').hidden = !foot.length;
   }
 
   /* ===== 比动能（GA/T 718—2007：e = ½mv² ÷ 弹丸最大横截面积）=====
@@ -1014,7 +1118,6 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var s = eRead(), e = eValidate(s);
     $('ed-custom-wrap').hidden = s.dSel !== 'custom';
     $('em-wrap').hidden = s.mMode !== 'measured';
-    $('ev-unit-label').textContent = s.unit === 'fps' ? 'fps' : 'm/s';
     $('ev-chips').hidden = s.unit === 'fps';
     var chips = $('ev-chips').querySelectorAll('button');
     for (var i = 0; i < chips.length; i++) chips[i].setAttribute('aria-pressed', String(s.unit === 'ms' && near(parseFloat(chips[i].getAttribute('data-v')), s.vIn)));
@@ -1043,20 +1146,17 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
       if (vis) shown = true;
     });
 
-    var zone = $('e-zone'), inl = $('e-inline');
-    if (e.ev || e.ed || e.em) {
+    var ok = !(e.ev || e.ed || e.em);
+    $('e-msg').hidden = ok;
+    $('e-msg').textContent = ok ? '' : (shown ? '有一项没填对，看标红的地方。' : '填好后显示。');
+    $('e-scale').hidden = $('e-pill').hidden = $('e-more').hidden = !ok;
+    $('eresult').classList.toggle('invalid', !ok);
+    if (!ok) {
       $('e-val').textContent = '--';
-      $('e-meta').innerHTML = '&nbsp;';
-      $('e-heavy').hidden = true;
       $('e-mass-note').hidden = true;
-      $('e-dot').hidden = true;
-      $('e-dot-h').hidden = true;
-      zone.className = 'ezone';
-      zone.textContent = shown ? '有一项没填对，看标红的地方。' : '填好后显示。';
-      inl.className = 'e-inline';
-      inl.textContent = '';
-      $('e-rev').innerHTML = '&nbsp;';
       $('etable').innerHTML = '';
+      dock.energy = ['--', shown ? '有一项没填对' : '填好后显示']; drawDock();
+      titles.energy = '水弹比动能计算器'; syncTitle();
       if (speak) announce(shown ? '比动能：有一项没填对。' : '');
       return;
     }
@@ -1068,11 +1168,6 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     var z = zoneOf(r.e), zH = auto ? zoneOf(rH.e) : z, zMax = Math.max(z, zH);
 
     $('e-val').textContent = fmtE(r.e);
-    $('e-meta').innerHTML = '<span class="nw">动能 <b>' + nf2.format(r.ke) + '</b>\u00a0J</span> · <span class="nw">每颗 <b>' + nfMass.format(s.m) + '</b>\u00a0g</span>' + (auto ? '<span class="nw">（按水的密度）</span>' : '') +
-      ' · <span class="nw">截面积 ' + nf3.format(r.area) + '\u00a0cm²</span>' + (s.unit === 'fps' ? ' · <span class="nw">合 ' + nf1.format(s.v) + '\u00a0m/s</span>' : '');
-    $('e-heavy').hidden = !auto;
-    if (auto) $('e-heavy').innerHTML = '水弹偏重一成时（每颗 ' + nfMass.format(mH) + '\u00a0g）：<b>' + fmtE(rH.e) + '</b>\u00a0J/cm²';
-
     var massNote = '';
     if (!auto) {
       var rhoEff = s.m / ballMass(s.d, 1);
@@ -1081,27 +1176,35 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     $('e-mass-note').hidden = !massNote;
     $('e-mass-note').textContent = nb(massNote);
 
-    $('e-dot').hidden = false;
     $('e-dot').style.left = pct(r.e);
     $('e-dot-h').hidden = !auto;
     if (auto) $('e-dot-h').style.left = pct(rH.e);
 
     var zt = ZT[z];
     if (zH > z) zt += '但水弹偏重一成就是 ' + fmtE(rH.e) + '，' + (zH === 2 ? '达到 1.8。' : '超过 0.16。');
-    zone.className = 'ezone z' + zMax;
-    zone.textContent = zt;
-    inl.className = 'e-inline z' + zMax;
-    inl.textContent = '= ' + fmtE(r.e) + ' J/cm²（' + ZSHORT[z] + (zH > z ? '；偏重一成时' + ZSHORT[zH] : '') + '）';
+    $('e-zone').textContent = zt;
+    $('e-pill').className = 'pill z' + zMax;
+    $('e-pill').textContent = ZSHORT[z] + (zH > z ? '，偏重一成时' + ZSHORT[zH] : '');
 
-    function sp(v) { return floor1(v) + ' m/s（' + nf0.format(Math.floor(v / FPS)) + ' fps）'; }
-    var vHigh = vFor(ENERGY.high, s.d, s.m), vLow = vFor(ENERGY.low, s.d, s.m), rev;
-    if (auto) {
-      rev = '这颗 ' + fmtV(s.d) + ' mm 的水弹，初速到约 ' + sp(vHigh) + '就到 1.8 J/cm²；偏重一成的约 ' + sp(vFor(ENERGY.high, s.d, mH)) +
-        '。约 ' + floor1(vLow) + ' m/s 以下不超过 0.16（偏重一成的约 ' + floor1(vFor(ENERGY.low, s.d, mH)) + ' m/s）。';
-    } else {
-      rev = '这颗水弹（' + fmtV(s.d) + ' mm、' + nfMass.format(s.m) + ' g）：初速到约 ' + sp(vHigh) + '就到 1.8 J/cm²；约 ' + floor1(vLow) + ' m/s 以下不超过 0.16。';
+    /* 细节：两种重量并排比 */
+    var cols = auto ? [[s.m, r], [mH, rH]] : [[s.m, r]];
+    function row(name, f) { return '<tr><th scope="row">' + name + '</th>' + cols.map(function (c) { return '<td>' + f(c[0], c[1]) + '</td>'; }).join('') + '</tr>'; }
+    function speed(line) {                                 // 用你选的单位为主，另一个单位写在下面
+      return function (m) {
+        var v = vFor(line, s.d, m), ms = floor1(v) + ' m/s', fps = nf0.format(Math.floor(v / FPS)) + ' fps';
+        return s.unit === 'fps' ? fps + '<small>' + ms + '</small>' : ms + '<small>' + fps + '</small>';
+      };
     }
-    $('e-rev').textContent = nb(rev + '初速每高 10%，比动能高 21%。');
+    $('e-detail').innerHTML = (auto ? '<thead><tr><th></th><th scope="col">按水的密度</th><th scope="col"><i class="tri"></i>偏重一成</th></tr></thead>' : '') + '<tbody>' +
+      row('比动能<small>J/cm²</small>', function (m, x) { return fmtE(x.e); }) +
+      row('每颗重量<small>g</small>', function (m) { return nfMass.format(m); }) +
+      row('每发动能<small>J</small>', function (m, x) { return nf2.format(x.ke); }) +
+      row('达到 1.8 的初速', speed(ENERGY.high)) +
+      row('不超 0.16 的初速', speed(ENERGY.low)) + '</tbody>';
+    $('e-foot').textContent = nb('按 ' + fmtV(s.d) + ' mm 水弹算，横截面积 ' + nf3.format(r.area) + ' cm²' + (s.unit === 'fps' ? '；你填的初速合 ' + nf1.format(s.v) + ' m/s' : '') + '。初速每高 10%，比动能高 21%。');
+
+    dock.energy = ['<b>' + fmtE(r.e) + '</b> J/cm²', ZSHORT[zMax === z ? z : zH] + (zH > z ? '（偏重一成）' : '')]; drawDock();
+    titles.energy = fmtE(r.e) + ' J/cm²：' + fmtV(s.vIn) + (s.unit === 'fps' ? ' fps' : ' m/s') + '、' + fmtV(s.d) + ' mm 水弹｜水弹比动能计算器'; syncTitle();
 
     var vs = ENERGY.table.map(function (v) { return Math.abs(v - s.v) < 0.05 ? s.v : v; });
     if (vs.indexOf(s.v) < 0) vs.push(s.v);
@@ -1118,7 +1221,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
         : head + '<td>' + nf2.format(eCalc(v, s.d, s.m).ke) + '</td>' + cell(eCalc(v, s.d, s.m), cur) + '</tr>';
     }).join('');
     $('etable').innerHTML = (auto
-      ? '<thead><tr><th>初速 m/s</th><th>fps</th><th>比动能<br>按水的密度</th><th>比动能<br>偏重一成</th></tr></thead>'
+      ? '<thead><tr><th>初速 m/s</th><th>fps</th><th>按水的密度</th><th>偏重一成</th></tr></thead>'
       : '<thead><tr><th>初速 m/s</th><th>fps</th><th>动能 J</th><th>比动能</th></tr></thead>') + '<tbody>' + rows + '</tbody>';
 
     if (speak) announce('比动能 ' + fmtE(r.e) + ' 焦耳每平方厘米，' + ZSHORT[z] + (zH > z ? '；水弹偏重一成时' + ZSHORT[zH] : '') + '。');
@@ -1243,6 +1346,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     if (t.type === 'radio' && t.value === 'custom' && CUSTOM_INPUT[t.name]) {
       var inp = $(CUSTOM_INPUT[t.name]);
       setTimeout(function () { inp.focus(); }, 0);
+      if (t.name === 'gr') setHelp('gr-hint', true);     // 自定义齿比要看折算说明
     }
     schedule();
   });
@@ -1258,24 +1362,18 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     schedule();
   });
 
-  var sayTimers = {};
-  function copyLink(statusId, isValid, hash) {
-    var status = $(statusId);
-    function say(t) { status.textContent = t; clearTimeout(sayTimers[statusId]); sayTimers[statusId] = setTimeout(function () { status.textContent = ''; }, 5000); }
-    if (!isValid()) { say('先把标红的项填好再复制。'); return; }
-    var url = shareUrl(hash);
-    function done(ok) { say(ok ? '已复制，别人打开就是这组参数。' : '复制失败：在微信里点右上角“…”选“复制链接”；在浏览器里复制地址栏。'); }
+  var toastTimer = null;
+  function toast(t) { $('toast').textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(function () { $('toast').textContent = ''; }, 5000); }
+  $('share').addEventListener('click', function () {
+    var en = view() === 'energy', e = en ? eValidate(eRead()) : validate(readState());
+    if (en ? (e.ev || e.ed || e.em) : (e.rpm || e.vr || e.gr || e.vb)) { toast('先把标红的项填好再复制。'); return; }
+    var url = shareUrl(en ? '#energy' : '');
+    function done(ok) { toast(ok ? '已复制，别人打开就是这组参数。' : '复制失败：在微信里点右上角“…”选“复制链接”；在浏览器里复制地址栏。'); }
     if (navigator.clipboard && window.isSecureContext) {
       navigator.clipboard.writeText(url).then(function () { done(true); }, function () { done(fallbackCopy(url)); });
     } else {
       done(fallbackCopy(url));
     }
-  }
-  $('share').addEventListener('click', function () {
-    copyLink('share-status', function () { var e = validate(readState()); return !(e.rpm || e.vr || e.gr || e.vb); });
-  });
-  $('eshare').addEventListener('click', function () {
-    copyLink('eshare-status', function () { var e = eValidate(eRead()); return !(e.ev || e.ed || e.em); }, '#energy');
   });
 
   /* ----- 比动能事件 ----- */
@@ -1307,7 +1405,7 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
       } else evConv = null;                // 换之前就不合理的数（如在 m/s 下填了 280），只换单位
     }
     if (t.type === 'radio' && t.value === 'custom' && t.name === 'ed') setTimeout(function () { $('ed-custom').focus(); }, 0);
-    if (t.type === 'radio' && t.value === 'measured') setTimeout(function () { $('em').focus(); }, 0);
+    if (t.type === 'radio' && t.value === 'measured') { setTimeout(function () { $('em').focus(); }, 0); setHelp('em-hint', true); }
     eSchedule();
   });
   eform.addEventListener('focusout', function (ev) {
@@ -1341,55 +1439,50 @@ footer{margin-top:24px;color:var(--text2);font-size:13px;text-align:center;line-
     return ok;
   }
 
-  /* 手机上：射速数字不在视野里时，底部显示一条结果；正在输入或在看比动能时隐藏 */
-  var numberVisible = true, typing = false, energyVisible = false;
-  function syncDock() { $('dock').classList.toggle('hide', numberVisible || typing || energyVisible); }
-  if ('IntersectionObserver' in window) {
-    new IntersectionObserver(function (entries) {
-      numberVisible = entries[entries.length - 1].isIntersecting;
-      syncDock();
-    }, { threshold: 0.5, rootMargin: '-' + document.querySelector('.topbar').offsetHeight + 'px 0px 0px 0px' }).observe($('big'));
-    new IntersectionObserver(function (entries) {
-      energyVisible = entries[entries.length - 1].isIntersecting;
-      syncDock();
-    }, { threshold: 0 }).observe($('energy'));
-  }
-  form.addEventListener('focusin', function (ev) { if (ev.target.type === 'text') { typing = true; syncDock(); } });
-  form.addEventListener('focusout', function (ev) { if (ev.target.type === 'text') { typing = false; syncDock(); } });
-
-  /* 顶栏：滚到哪一部分就高亮哪个；点了马上高亮 */
-  function setNav(id) {
-    ['rof', 'energy'].forEach(function (k) {
-      var a = $('nav-' + k), on = k === id;
-      a.classList.toggle('on', on);
-      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
-    });
+  /* 填表时结果数字滚出屏幕了，底部浮一条；手机上正在打字时不挡 */
+  function drawDock() { var d = dock[view()]; $('dock-main').innerHTML = d[0]; $('dock-sub').textContent = d[1]; }
+  var seen = {}, typing = false;
+  function syncDock() {
+    var en = view() === 'energy';
+    var show = !seen[en ? 'e-big' : 'big'] && seen[en ? 'eform' : 'form'] && !(typing && window.innerWidth < 900);
+    $('dock').classList.toggle('hide', !show);
   }
   if ('IntersectionObserver' in window) {
-    var navIO = new IntersectionObserver(function (entries) {
-      entries.forEach(function (en) { if (en.isIntersecting) setNav(en.target.id); });
-    }, { rootMargin: '-45% 0px -50% 0px' });
-    navIO.observe($('rof'));
-    navIO.observe($('energy'));
+    var top = '-' + document.querySelector('.topbar').offsetHeight + 'px 0px 0px 0px';
+    var watch = function (ids, t, margin) {
+      var io = new IntersectionObserver(function (list) {
+        list.forEach(function (en) { seen[en.target.id] = en.isIntersecting; });
+        syncDock();
+      }, { threshold: t, rootMargin: margin });
+      ids.forEach(function (id) { io.observe($(id)); });
+    };
+    watch(['big', 'e-big'], 0.5, top);
+    watch(['form', 'eform'], 0, '-50% 0px 0px 0px');      // 表单快滚完了就收起，不挡后面的内容
   }
-  document.querySelector('.navseg').addEventListener('click', function (ev) {
-    var a = ev.target.closest ? ev.target.closest('a') : null;
-    if (a) setNav(a.id.replace('nav-', ''));
+  [form, eform].forEach(function (f) {
+    f.addEventListener('focusin', function (ev) { if (ev.target.type === 'text') { typing = true; syncDock(); } });
+    f.addEventListener('focusout', function (ev) { if (ev.target.type === 'text') { typing = false; syncDock(); } });
   });
-  /* 顶栏小标题：大标题滚到顶栏下面以后才出现 */
-  if ('IntersectionObserver' in window) {
-    var bar = document.querySelector('.topbar');
-    bar.classList.add('ready');
-    new IntersectionObserver(function (entries) {
-      bar.classList.toggle('scrolled', !entries[entries.length - 1].isIntersecting);
-    }, { rootMargin: '-' + bar.offsetHeight + 'px 0px 0px 0px' }).observe(document.querySelector('header h1'));
+
+  /* 射速、比动能两页：看网址里的 #energy，前进后退也管用 */
+  function showView() {
+    root.classList.toggle('v-energy', location.hash === '#energy');
+    ['rof', 'energy'].forEach(function (k) {
+      var a = $('nav-' + k), on = k === view();
+      a.classList.toggle('on', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+    $('toast').textContent = '';
+    syncTitle(); drawDock(); syncDock();
   }
-  /* 打开带 #energy 的链接时直接到位，之后点导航才平滑滚动 */
-  addEventListener('load', function () { setTimeout(function () { document.documentElement.classList.add('smooth'); }, 0); });
+  addEventListener('hashchange', function () { showView(); window.scrollTo(0, 0); });
 
   applyUrl();
   render();
   renderEnergy();
+  showView();
+  if (radioVal('gr') === 'custom') setHelp('gr-hint', true);
+  if (radioVal('emm') === 'measured') setHelp('em-hint', true);
 })();
 </script>
 </body>
