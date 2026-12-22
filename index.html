@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>水弹射速、比动能计算器</title>
-<meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发；按初速算水弹的枪口比动能。">
+<meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发；按初速算水弹的枪口比动能；放一段连发视频，听声音数出实测射速。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230071e3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
-<script>if (location.hash === '#energy') document.documentElement.className = 'v-energy';</script>
+<script>if (location.hash === '#energy' || location.hash === '#video') document.documentElement.className = 'v-' + location.hash.slice(1);</script>
 <style>
 :root{
   color-scheme:light;
@@ -59,7 +59,8 @@ a:hover{text-decoration:underline}
 .share:hover{background:var(--blue-soft)}
 .share svg{width:20px;height:20px;flex:none}
 .share span{display:none}
-@media (max-width:359px){.brand svg{display:none}}
+@media (max-width:479px){.brand{font-size:0;gap:0}}
+@media (max-width:339px){.navseg a{padding:4px 11px}}
 @media (min-width:900px){
   .topbar-inner{display:grid;grid-template-columns:1fr auto 1fr}
   .navseg a{padding:4px 26px}
@@ -67,8 +68,9 @@ a:hover{text-decoration:underline}
   .share span{display:inline}
 }
 
-/* 两个计算器各占一页 */
-html.v-energy #rof,html:not(.v-energy) #energy{display:none}
+/* 三页，一次显示一页 */
+html.v-energy #rof,html.v-video #rof,html:not(.v-energy) #energy,html:not(.v-video) #video{display:none}
+html.v-video .share{visibility:hidden}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .view{animation:in .28s ease-out}
 .wrap{max-width:1080px;padding-bottom:56px}
@@ -176,7 +178,7 @@ html.v-energy #rof,html:not(.v-energy) #energy{display:none}
 .seg.unit{flex:none;margin-right:-6px;border-radius:10px}
 .seg.unit label{flex:none}
 .seg.unit span{min-height:32px;min-width:50px;padding:2px 8px;border-radius:8px;font-size:14px}
-@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"],td.cur{outline:2px solid Highlight;outline-offset:-3px}}
+@media (forced-colors:active){.seg input:checked+span,.navseg a.on,.chips button[aria-pressed="true"],.v-segs button[aria-pressed="true"],td.cur{outline:2px solid Highlight;outline-offset:-3px}}
 
 /* 折叠：整行可点，箭头在右 */
 details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;font-size:15px;font-weight:500;min-height:48px}
@@ -234,6 +236,51 @@ td.cur.hot{color:var(--err);background:var(--err-bg)}
 footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-height:1.8;text-wrap:balance;word-break:keep-all}
 .fl{display:block}
 
+/* 测视频 */
+.v-drop{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;padding:34px 20px 30px;border-radius:24px;border:1.5px dashed rgba(0,113,227,.4);background:linear-gradient(160deg,rgba(255,255,255,.92),rgba(255,255,255,.58));text-align:center;transition:background .15s,border-color .15s}
+.v-drop.over{border-color:var(--blue);background:rgba(0,113,227,.09)}
+.v-drop svg{width:44px;height:44px;color:var(--blue)}
+.v-drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+.v-drop .btn-main{padding:11px 26px;border-radius:999px;background:var(--blue);color:#fff;font-size:16px;font-weight:600}
+@media (hover:none){.v-mouse{display:none}}
+.v-drop:hover .btn-main{background:#0068d1}
+.v-drop:focus-within{outline:2px solid var(--blue);outline-offset:3px}
+.v-drop p{margin:4px 0 0;color:var(--text2);font-size:13px;text-wrap:balance}
+#v-list{display:flex;flex-direction:column;gap:14px}
+#v-list:empty{display:none}
+.btn{border:0;background:var(--blue-soft);color:var(--blue-text);border-radius:999px;padding:8px 16px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;transition:background .15s}
+.btn:hover{background:rgba(0,113,227,.17)}
+.v-top{display:flex;align-items:center;gap:8px;min-height:28px;font-size:15px}
+.v-top b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.v-top .sub,.v-lab .sub{color:var(--text2);font-size:13px;font-weight:400;white-space:nowrap}
+.v-dot{flex:none;display:inline-block;width:10px;height:10px;border-radius:50%}
+.v-x{margin-left:auto;flex:none;width:28px;height:28px;border:0;border-radius:50%;background:rgba(118,118,128,.12);color:var(--text2);font:400 19px/26px var(--num);cursor:pointer}
+.v-x:hover{background:rgba(118,118,128,.22)}
+.v-wait{display:flex;align-items:center;gap:10px;margin:16px 0 4px;color:var(--text2)}
+@keyframes spin{to{transform:rotate(1turn)}}
+.v-spin{width:18px;height:18px;border-radius:50%;border:2.5px solid var(--track);border-top-color:var(--blue);animation:spin .8s linear infinite}
+.v-card .msg{margin:12px 0 0}
+.v-card .big{margin-top:6px}
+.v-card .pill{margin:6px 0 18px}
+.pill.good{background:rgba(26,138,74,.11);color:#14703b}
+.v-segs{margin-top:12px;flex-wrap:wrap}
+.v-segs button{flex:1 1 72px;border:0;background:none;border-radius:11px;padding:5px 4px;font:inherit;font-size:14px;line-height:1.3;color:var(--text);cursor:pointer}
+.v-segs small{display:block}
+.v-segs button[aria-pressed="true"]{background:#fff;color:var(--blue-text);font-weight:600;box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.13)}
+.v-wave{display:block;width:100%;height:132px;margin-top:18px}
+.v-over{display:block;width:100%;height:46px;cursor:crosshair;touch-action:pan-y}
+.v-lab{display:flex;align-items:baseline;gap:8px;margin:20px 0 6px;font-size:14px;font-weight:600}
+.v-play{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.v-card .rows{margin-top:16px}
+.v-row{display:flex;align-items:center;width:100%;min-height:48px;margin-bottom:-12px;padding:0;border:0;border-top:1px solid var(--sep);background:none;color:var(--blue-text);font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+.v-card .rows>details:last-child{margin-bottom:0}
+#v-chart{display:block;width:100%;height:190px;margin-top:12px}
+#v-cmp-table th[scope]{white-space:normal;line-height:1.35}
+#v-cmp-table th .v-dot{margin-right:7px}
+#v-cmp-table th small{display:block;margin-left:17px;font-size:12px}
+.v-ol{margin:8px 0 0;padding-left:1.35em;font-size:14px;line-height:1.7}
+.v-ol li{margin:0 0 6px}
+
 /* 结果数字滚出屏幕时，底部浮一条 */
 .dock{position:fixed;z-index:10;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));max-width:460px;margin:0 auto;border-radius:22px;padding:10px 20px;display:flex;justify-content:space-between;align-items:baseline;gap:12px;background:rgba(255,255,255,.74);box-shadow:0 8px 30px rgba(15,23,42,.12);transition:opacity .2s,transform .2s}
 .dock b{font-family:var(--num);font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
@@ -255,6 +302,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     <div class="navseg">
       <a href="#rof" id="nav-rof">射速</a>
       <a href="#energy" id="nav-energy">比动能</a>
+      <a href="#video" id="nav-video">测视频</a>
     </div>
     <button type="button" class="share" id="share" aria-label="复制这组参数的链接" title="复制这组参数的链接"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8.2 7 12 3.2 15.8 7M8 10.5H6.5a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2H16"/></svg><span>复制链接</span></button>
   </div>
@@ -564,6 +612,54 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     </div>
   </div>
 
+  <div class="view" id="video">
+    <header class="head">
+      <h1>视频测射速</h1>
+      <p>放一段连发的视频，听声音数出每秒打多少发。</p>
+    </header>
+    <div class="layout">
+      <div class="col">
+        <div class="v-drop o1" id="v-drop">
+          <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 24h3M12 17v14M18 9v30M24 15v18M30 6v36M36 17v14M43 24h-3"/></svg>
+          <span class="btn-main" aria-hidden="true">选择视频</span>
+          <p><span class="v-mouse">也可以把视频直接拖进来，</span>一次能放几个一起比。<br>视频只在你自己的手机或电脑里分析，不会上传。</p>
+          <input type="file" id="v-file" accept="video/*,audio/*,.mov,.mp4,.m4a" multiple aria-label="选择视频，可以多选">
+        </div>
+        <div class="o3" id="v-list"></div>
+      </div>
+      <div class="col">
+        <section class="card o2" id="v-cmp" aria-labelledby="v-cmp-title" hidden>
+          <h2 id="v-cmp-title">放在一起比</h2>
+          <p class="lead" id="v-cmp-note"></p>
+          <canvas id="v-chart" role="img" aria-label="几段连发的射速变化曲线，具体数字见下表"></canvas>
+          <div class="table-wrap"><table id="v-cmp-table"></table></div>
+        </section>
+        <section class="card o4" id="v-tips" aria-labelledby="v-tips-title">
+          <h2 id="v-tips-title">怎么拍数得准</h2>
+          <ol class="v-ol">
+            <li>手机离枪半米到一米，连打一到两秒就够。</li>
+            <li>用普通录像，别用慢动作，也别用剪辑软件变速。</li>
+            <li>枪不用拍进画面，周围安静一点就行。</li>
+            <li>比两节电池，都先充满，各拍两三段再比。</li>
+          </ol>
+          <div class="rows">
+            <details><summary><h3>是怎么数的</h3></summary><div>
+              <p>视频的声音每秒有四万多个采样点，比画面细得多，所以 30 帧还是 60 帧都不影响。程序把声音分成 24 个频段，看每个频段什么时候突然变响、隔多久重复一次，再一发一发往后跟，最后用间隔个数除以首尾的时间差。</p>
+              <p>两种算法对得上、间隔也均匀，才会写“数得很清楚”。这时误差一般在 1% 上下。</p>
+            </div></details>
+            <details><summary><h3>哪些情况会不准</h3></summary><div><ul>
+              <li>数的是击发次数。空打、没供上弹也算一次，实际出弹可能更少。</li>
+              <li>几把枪一起打、旁边放音乐或说话声很大时，会数乱。</li>
+              <li>一发里有两声差不多响的，可能数成两倍。慢放听一遍，不对就点“其实慢一半”。</li>
+              <li>点射不到五六发时，只能参考。</li>
+            </ul></div></details>
+          </div>
+        </section>
+      </div>
+    </div>
+    <p class="sr-only" id="v-live" role="status"></p>
+  </div>
+
   <footer><span class="fl">估算仅供参考，以实测为准。戴护目镜，别对着没戴护具的人打。</span><span class="fl">改装别追求初速：国内枪口比动能达到 1.8&nbsp;J/cm² 会被认定为枪支。去场地前先问清射速、初速限制。</span></footer>
 </main>
 
@@ -606,7 +702,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 
   var $ = function (id) { return document.getElementById(id); };
   var root = document.documentElement;
-  function view() { return root.classList.contains('v-energy') ? 'energy' : 'rof'; }
+  function view() { return root.classList.contains('v-energy') ? 'energy' : (root.classList.contains('v-video') ? 'video' : 'rof'); }
 
   /* 说明平时收起，点问号展开 */
   function setHelp(id, open) {
@@ -620,7 +716,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   });
 
   /* 标题跟着当前页走 */
-  var titles = { rof: '', energy: '' };
+  var titles = { rof: '', energy: '', video: '视频测射速｜水弹计算器' };
   function syncTitle() { document.title = titles[view()]; }
   var nf1 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   var nf0 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
@@ -634,7 +730,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     return '<label><input type="radio" name="gr" value="' + g.v + '"' + (g.v === 18.72 ? ' checked' : '') + '><span>' + g.label + '<small>' + g.name + '</small></span></label>';
   }).join('') + '<label><input type="radio" name="gr" value="custom"><span>其他</span></label>';
 
-  var dock = { rof: ['--', ''], energy: ['--', ''] };   // 浮条内容：[主, 副]
+  var dock = { rof: ['--', ''], energy: ['--', ''], video: ['', ''] };   // 浮条内容：[主, 副]
 
   /* ----- 解析 ----- */
   function norm(s) {
@@ -1444,7 +1540,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   var seen = {}, typing = false;
   function syncDock() {
     var en = view() === 'energy';
-    var show = !seen[en ? 'e-big' : 'big'] && seen[en ? 'eform' : 'form'] && !(typing && window.innerWidth < 900);
+    var show = view() !== 'video' && !seen[en ? 'e-big' : 'big'] && seen[en ? 'eform' : 'form'] && !(typing && window.innerWidth < 900);
     $('dock').classList.toggle('hide', !show);
   }
   if ('IntersectionObserver' in window) {
@@ -1464,10 +1560,11 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     f.addEventListener('focusout', function (ev) { if (ev.target.type === 'text') { typing = false; syncDock(); } });
   });
 
-  /* 射速、比动能两页：看网址里的 #energy，前进后退也管用 */
+  /* 三页看网址里的 #energy、#video，前进后退也管用 */
   function showView() {
     root.classList.toggle('v-energy', location.hash === '#energy');
-    ['rof', 'energy'].forEach(function (k) {
+    root.classList.toggle('v-video', location.hash === '#video');
+    ['rof', 'energy', 'video'].forEach(function (k) {
       var a = $('nav-' + k), on = k === view();
       a.classList.toggle('on', on);
       if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
@@ -1475,7 +1572,16 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     $('toast').textContent = '';
     syncTitle(); drawDock(); syncDock();
   }
-  addEventListener('hashchange', function () { showView(); window.scrollTo(0, 0); });
+  addEventListener('hashchange', function () { showView(); window.scrollTo(0, 0); if (afterView) { afterView(); afterView = null; } });
+
+  /* 给“测视频”用：把测到的射速填进实测校准 */
+  var afterView = null;
+  window.gelRofToast = toast;
+  window.gelRofCalibrate = function (rps) {
+    $('meas').value = nf1.format(rps); touched.meas = true; measDirty = true; $('more').open = true;
+    afterView = function () { toast('已按现在选的配置校准。配置不是这把枪的话，先改好，再回“测视频”点一次。'); };
+    render(); location.hash = '#rof';
+  };
 
   applyUrl();
   render();
@@ -1485,5 +1591,6 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   if (radioVal('emm') === 'measured') setHelp('em-hint', true);
 })();
 </script>
+<script src="video.js?v=1"></script>
 </body>
 </html>
