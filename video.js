@@ -930,9 +930,9 @@ if (typeof document !== 'undefined') (function () {
     else { it.state = 'ok'; it.cur = res.segs.reduce(function (b, s, i) { return s.n > res.segs[b].n ? i : b; }, 0); }
     redraw(it); say(it.state === 'ok' ? it.name + '：约 ' + f1(it.segs[it.cur].rps) + ' 发每秒' : it.name + '：' + it.msg);
   }
-  function phone() {                               // 出错信息里带上手机和浏览器的版本
+  function phone() {                               // 出错信息里带上手机、浏览器和网页的版本
     var u = navigator.userAgent, o = u.match(/(?:iPhone|CPU) OS [\d_]+|Android [\d.]+|Windows NT [\d.]+|Mac OS X [\d_.]+/), b = ['MicroMessenger', 'QQBrowser', 'UCBrowser', 'CriOS', 'FxiOS', 'EdgiOS', 'EdgA?', 'Firefox', 'Chrome', 'Version'].map(function (k) { var m = u.match(new RegExp(k + '/[\\d.]+')); return m && m[0]; }).filter(Boolean);
-    return (o ? o[0] : '') + ' ' + b.slice(0, 2).join(' ');
+    return (o ? o[0] : '') + ' ' + b.slice(0, 2).join(' ') + (navigator.standalone ? ' 主屏幕应用' : '') + ' ' + (String(SRC).match(/v=\d+/) || [''])[0];
   }
 
   /* ----- 画面 ----- */
@@ -1109,6 +1109,9 @@ if (typeof document !== 'undefined') (function () {
     addFiles(e.dataTransfer.files);
   });
   function repaint() { if (location.hash === '#video') requestAnimationFrame(function () { items.forEach(paint); compare(); }); }
-  addEventListener('hashchange', function () { stop(); if (location.hash === '#video') boot(); setTimeout(repaint, 30); });
-  var rz = null; addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(repaint, 120); });
+  var rz = null;
+  function later(ms) { clearTimeout(rz); rz = setTimeout(repaint, ms); }
+  function turned() { stop(); if (location.hash === '#video') boot(); later(30); }
+  addEventListener('hashchange', turned); addEventListener('popstate', turned);          // 后退时网址里的参数也变了的话，浏览器只发 popstate
+  addEventListener('resize', function () { later(120); });
 })();

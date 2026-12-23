@@ -6,7 +6,37 @@
 <title>水弹射速、比动能计算器</title>
 <meta name="description" content="按马达转速、齿比、电池和有刷/无刷，估算水弹发射器（AEG 波箱）每秒能打多少发；按初速算水弹的枪口比动能；放一段连发视频，听声音数出实测射速。">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230071e3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
-<script>if (location.hash === '#energy' || location.hash === '#video') document.documentElement.className = 'v-' + location.hash.slice(1);</script>
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="app.webmanifest">
+<meta name="apple-mobile-web-app-title" content="水弹计算器">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<script>
+(function () {
+  var app = navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches), sw = navigator.serviceWorker;
+  /* 装到手机主屏幕上打开时：接着上次那一页、上次填的数。在浏览器里打开不存东西 */
+  if (app) {
+    window.gelRofKeep = function () { try { localStorage.setItem('gel-rof-set', location.search); localStorage.setItem('gel-rof-page', location.hash); } catch (e) { /* 存不了就算了 */ } };
+    try { if (!location.search) history.replaceState(null, '', location.pathname + (localStorage.getItem('gel-rof-set') || '') + (location.hash || localStorage.getItem('gel-rof-page') || '')); } catch (e) { /* 读不了就从头开始 */ }
+  }
+  /* 主屏幕上的应用没网也能打开（见 sw.js）。只有应用会装它；装过以后，打开时、从后台切回来时都问一声有没有新版 */
+  if (sw && (app || sw.controller)) {
+    var used = false, news = '', tell = function (t) { if (window.gelRofToast) window.gelRofToast(t); };
+    var ask = function () { if (document.hidden) return; if (news) tell(news); if (sw.controller) sw.controller.postMessage('check'); };
+    addEventListener('pointerdown', function () { used = true; }, true);
+    sw.addEventListener('message', function () {          // 新版已经下载好：还没动过就直接换上，已经在用了就提示，每次切回来都提示
+      try { if (!used && !sessionStorage.getItem('gel-rof-new')) { sessionStorage.setItem('gel-rof-new', '1'); location.reload(); return; } } catch (e) { /* 存不了就只提示 */ }
+      tell(news = '网页有新版。从多任务里划掉，再打开就能用上。');
+    });
+    document.addEventListener('visibilitychange', ask); ask();
+    if (app) {
+      if (!sw.controller) sw.ready.then(function () { tell('已经存好，以后没网也能打开。'); });
+      sw.register('sw.js').catch(function () { /* 没装上，有网时照样能用 */ });
+    }
+  }
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });          // 别人用安卓 Chrome 打开时，不自动弹“安装应用”
+  if (location.hash === '#energy' || location.hash === '#video') document.documentElement.className = 'v-' + location.hash.slice(1);
+})();
+</script>
 <style>
 :root{
   color-scheme:light;
@@ -24,8 +54,8 @@
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:72px}
-@media (max-width:899px){html{scroll-padding-bottom:84px}}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;scroll-padding-top:calc(72px + env(safe-area-inset-top))}
+@media (max-width:899px){html{scroll-padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
 body{margin:0;color:var(--text);background:#f5f6f9;font:16px/1.6 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
 body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
@@ -46,7 +76,7 @@ a:hover{text-decoration:underline}
 .topbar,.dock,.toast{-webkit-backdrop-filter:saturate(180%) blur(22px);backdrop-filter:saturate(180%) blur(22px)}
 
 /* 顶栏 */
-.topbar{position:sticky;top:0;z-index:20;border-width:0 0 1px;border-color:rgba(60,60,67,.08);box-shadow:none;background:rgba(255,255,255,.66)}
+.topbar{position:sticky;top:0;z-index:20;padding-top:env(safe-area-inset-top);border-width:0 0 1px;border-color:rgba(60,60,67,.08);box-shadow:none;background:rgba(255,255,255,.66)}
 .topbar-inner{max-width:1080px;height:56px;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .topbar-inner,.wrap{margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 .brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:16px;color:var(--text);white-space:nowrap}
@@ -72,7 +102,7 @@ a:hover{text-decoration:underline}
 html.v-energy #rof,html.v-video #rof,html:not(.v-energy) #energy,html:not(.v-video) #video{display:none}
 @keyframes in{from{opacity:0;transform:translateY(6px)}}
 .view{animation:in .28s ease-out}
-.wrap{max-width:1080px;padding-bottom:56px}
+.wrap{max-width:1080px;padding-bottom:calc(56px + env(safe-area-inset-bottom))}
 .head{padding:26px 2px 18px}
 .head h1{margin:0;font-size:32px;line-height:1.2;font-weight:700;letter-spacing:-.015em}
 .head p{margin:6px 0 0;color:var(--text2);font-size:15px;text-wrap:pretty}
@@ -292,7 +322,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 .dock b{font-family:var(--num);font-size:24px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .dock .s{font-size:13px;color:var(--text2);text-align:right}
 .dock.hide{opacity:0;transform:translateY(14px);pointer-events:none}
-.toast{position:fixed;z-index:30;top:68px;left:16px;right:16px;width:fit-content;max-width:420px;margin:0 auto;border-radius:18px;padding:10px 18px;font-size:14px;line-height:1.5;background:rgba(255,255,255,.82);box-shadow:0 8px 30px rgba(15,23,42,.14)}
+.toast{position:fixed;z-index:30;top:calc(68px + env(safe-area-inset-top));left:16px;right:16px;width:fit-content;max-width:420px;margin:0 auto;border-radius:18px;padding:10px 18px;font-size:14px;line-height:1.5;background:rgba(255,255,255,.82);box-shadow:0 8px 30px rgba(15,23,42,.14)}
 .toast:empty{opacity:0;pointer-events:none}
 /* 放大到很大或手机横屏时，顶栏和浮条不再占屏幕 */
 @media (max-height:480px){.topbar{position:static}.dock{display:none}}
@@ -1372,10 +1402,11 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   function scheduleUrl() {
     clearTimeout(urlTimer);
     urlTimer = setTimeout(function () {
-      var q = buildParams().toString();
+      var p = buildParams(), q = p.toString();
       q = q ? '?' + q : '';
-      if (q === location.search) return;
+      if (q === location.search || (window.gelRofKeep && !p.has('rpm'))) return;          // 应用里转速空着、正在改的时候先不动，免得把上次填的丢了
       try { history.replaceState(null, '', location.pathname + q + location.hash); } catch (err) { /* 本地文件打开时忽略 */ }
+      if (window.gelRofKeep) window.gelRofKeep();
     }, 300);
   }
   function applyGear(gr, dsg) {
@@ -1588,7 +1619,8 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
     $('share-txt').textContent = $('share').title = sl; $('share').setAttribute('aria-label', sl);
     syncTitle(); drawDock(); syncDock();
   }
-  addEventListener('hashchange', function () { showView(); window.scrollTo(0, 0); if (afterView) { afterView(); afterView = null; } });
+  addEventListener('hashchange', function () { if (window.gelRofKeep) window.gelRofKeep(); showView(); window.scrollTo(0, 0); if (afterView) { afterView(); afterView = null; } });
+  addEventListener('popstate', function () { showView(); window.scrollTo(0, 0); scheduleUrl(); });          // 改过数再后退，网址里的参数也变了，浏览器不发 hashchange；页面照样要切，参数按现在填的写回去
 
   /* 给“测视频”用：把测到的射速填进实测校准 */
   var afterView = null;
@@ -1607,6 +1639,6 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   if (radioVal('emm') === 'measured') setHelp('em-hint', true);
 })();
 </script>
-<script src="video.js?v=4" onerror="document.querySelector('#v-drop p').textContent='页面没加载完整，刷新一下再选视频。'"></script>
+<script src="video.js?v=5" onerror="document.querySelector('#v-drop p').textContent='页面没加载完整，重新打开一次再选视频。'"></script>
 </body>
 </html>
