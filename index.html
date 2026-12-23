@@ -8,7 +8,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230071e3'/%3E%3Ccircle cx='32' cy='32' r='15' fill='none' stroke='%23fff' stroke-width='6'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="app.webmanifest">
-<meta name="apple-mobile-web-app-title" content="水弹计算器">
+<meta name="apple-mobile-web-app-title" content="SD水弹计算器">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <script>
 (function () {
@@ -334,7 +334,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 <body>
 <nav class="topbar" aria-label="页面导航">
   <div class="topbar-inner">
-    <a class="brand" href="#rof"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0071e3"/><circle cx="32" cy="32" r="15" fill="none" stroke="#fff" stroke-width="5"/><circle cx="32" cy="32" r="4.5" fill="#fff"/></svg>水弹计算器</a>
+    <a class="brand" href="#rof"><svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="16" fill="#0071e3"/><circle cx="32" cy="32" r="15" fill="none" stroke="#fff" stroke-width="5"/><circle cx="32" cy="32" r="4.5" fill="#fff"/></svg>SD水弹计算器</a>
     <div class="navseg">
       <a href="#rof" id="nav-rof">射速</a>
       <a href="#energy" id="nav-energy">比动能</a>
@@ -753,7 +753,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   });
 
   /* 标题跟着当前页走 */
-  var titles = { rof: '', energy: '', video: '视频测射速｜水弹计算器' };
+  var titles = { rof: '', energy: '', video: '视频测射速｜SD水弹计算器' };
   function syncTitle() { document.title = titles[view()]; }
   var nf1 = new Intl.NumberFormat('zh-CN', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   var nf0 = new Intl.NumberFormat('zh-CN', { maximumFractionDigits: 0 });
