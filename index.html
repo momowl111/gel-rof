@@ -242,6 +242,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 .v-drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
 .v-drop .btn-main{padding:11px 26px;border-radius:999px;background:var(--blue);color:#fff;font-size:16px;font-weight:600}
 @media (hover:none){.v-mouse{display:none}}
+.v-alt{position:relative;z-index:1;margin-top:2px;padding:6px 12px;color:var(--blue-text);font-size:14px;font-weight:600;cursor:pointer}
 .v-drop:hover .btn-main{background:#0068d1}
 .v-drop:focus-within{outline:2px solid var(--blue);outline-offset:3px}
 .v-drop p{margin:4px 0 0;color:var(--text2);font-size:13px;text-wrap:balance}
@@ -252,7 +253,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 .v-top{display:flex;align-items:center;gap:8px;min-height:28px;font-size:15px}
 .v-id{flex:1;min-width:0;line-height:1.35}
 .v-id .sub{display:block}
-.v-name{display:block;width:100%;max-width:15em;padding:1px 0;border:0;border-bottom:1px dashed transparent;border-radius:0;background:none;font:inherit;font-weight:600;color:var(--text);text-overflow:ellipsis}
+.v-name{display:block;width:100%;max-width:15em;padding:1px 0;border:0;border-bottom:1px dashed transparent;border-radius:0;background:none;font:inherit;font-size:16px;font-weight:600;color:var(--text);text-overflow:ellipsis}
 .v-name:hover{border-bottom-color:rgba(60,60,67,.4)}
 .v-name:focus{outline:0;border-bottom:1px solid var(--blue)}
 .v-top .sub,.v-lab .sub{color:var(--text2);font-size:13px;font-weight:400;white-space:nowrap}
@@ -273,6 +274,7 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
 .v-segs button[aria-pressed="true"]{background:#fff;color:var(--blue-text);font-weight:600;box-shadow:0 0 0 .5px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.13)}
 .v-wave{display:block;width:100%;height:132px;margin-top:18px}
 .v-over{display:block;width:100%;height:46px;cursor:crosshair;touch-action:pan-y}
+.v-over,.v-wave{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .v-lab{display:flex;align-items:baseline;gap:8px;margin:20px 0 6px;font-size:14px;font-weight:600}
 .v-play{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .v-card .rows{margin-top:16px}
@@ -627,7 +629,8 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
           <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M5 24h3M12 17v14M18 9v30M24 15v18M30 6v36M36 17v14M43 24h-3"/></svg>
           <span class="btn-main" aria-hidden="true">选择视频</span>
           <p><span class="v-mouse">也可以把视频直接拖进来，</span>一次能放几个一起比。<br>视频只在你自己的手机或电脑里分析，不会上传。</p>
-          <input type="file" id="v-file" accept="video/*,audio/*,.mov,.mp4,.m4a" multiple aria-label="选择视频，可以多选">
+          <input type="file" id="v-file" accept="video/*" multiple aria-label="选择视频，可以多选">
+          <label class="v-alt">选录音文件<input type="file" id="v-file2" accept="audio/*,.m4a,.mp3,.wav,.aac" multiple></label>
         </div>
         <div class="o3" id="v-list"></div>
       </div>
@@ -1604,6 +1607,6 @@ footer{margin-top:30px;color:var(--text2);font-size:13px;text-align:center;line-
   if (radioVal('emm') === 'measured') setHelp('em-hint', true);
 })();
 </script>
-<script src="video.js?v=3"></script>
+<script src="video.js?v=4" onerror="document.querySelector('#v-drop p').textContent='页面没加载完整，刷新一下再选视频。'"></script>
 </body>
 </html>
