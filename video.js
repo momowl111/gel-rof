@@ -307,44 +307,347 @@
   root.RofCore = { analyze: analyze, analyzeRange: analyzeRange, findSegments: findSegments, CFG: CFG };
 })(typeof self !== 'undefined' ? self : globalThis);
 
-/* ---------- 从 mp4 / mov 里只取声音 ----------
-   只读文件里声音那几小块，几百兆的视频也不用整个读进内存；取出来的 AAC 加上 ADTS 头交给浏览器解码。 */
+/* ---------- 自带的 AAC 解码器 ----------
+   iPhone 上所有浏览器都用苹果的内核，它在 iOS 27 换过一次声音解码的实现，有的视频会读不出声音。
+   这里自己解：电脑上测过的代码，就是手机上跑的代码。只管最常见的 AAC-LC（手机录像基本都是），
+   别的格式抛错，由外面改用浏览器自带的解码。按 ISO/IEC 14496-3 写，码表取自公有领域的 JAAD。 */
 (function (root) {
   'use strict';
+  var BOOKS = [
+    [[1,0,0,0,8,0,24,0,24,8,16], '141v0d131d1511170v1m0m121a0y162410040s1s1c0g181y0w1g1e0a1w0c1u0e0u210j1p1f1b0z0x1j1t190p0f070t1n1l0l010r1h1x250n270509231r0b030h1z1o0k0o1k2808200600221q0q0i021i26'],
+    [[0,0,1,1,7,24,15,19,14], '141v0d1511130v171d0y0m1a161c120c1m1s04101y1w0w0g1e0s0e0u0a241g181u1b1t0j0x1p231z0p0t270f010b1j211n0l070h05030r1x1r191h0n091f1l0z251o0k1k000o0q28061q0i08201i022226'],
+    [[1,0,0,4,2,6,3,5,15,15,8,9,3,3,5,2], '000r01090310040c0a0u0d0s13140v111i02051r1c070g190e1u060l0f0i0b1l1d0m16171a0x0y0j1v151s0w080h231f0t1j0p201g121m18240o0n0z211x260q271y1e1h0k1o1b1p1w1t28251z1n1k221q'],
+    [[0,0,0,10,6,0,9,21,8,14,11,2], '140d11130v0r1000040u0s0c010a03091v171d151u1s1c1m0g0e160m0w1a120y1r1l191j0b0l050f0j0t070x1i020i061g241y181e1w1f231x0p0h210n1p0z271b1n1t1h1z250o20081o0k1k280q26221q'],
+    [[1,0,0,4,4,0,4,12,12,12,18,10,4], '140v1d15131c0w0u1e0m161m120l1n0t1f0n1l0x1b0d1v11170c1g1w0s0e1u1a0y0o1o0k1k0b1t0p1j1x1p0f0j100425240318230r1h0z05191s0a0g0q02261i1q1y060i221r01071z0h27210920082800'],
+    [[0,0,0,9,0,16,13,8,23,8,4], '141d13150v1e0w1c0u1l1n0n0l0m0x1m1b1f120t161k0o0k1o0e1w1u0y0c1g1a0s1v0d11171x0b0p1p1t1j0j0f1y1s0a0g190r2505031h230z1006021q0i0426220q241i18090h1r211z27070128080020'],
+    [[1,0,2,1,0,4,5,10,14,15,8,4], '000801090h0a0g020p0b0i0o030j0q0c0x0d150r0k040w0y0l16051d140e0z0t0s170m1e0f0u061c101l111m181f0n1n1g19120v1k071h1a1o131b1p1q1i1j1r'],
+    [[0,0,1,5,7,10,14,15,8,4], '090h080a010i000g020p0b0q0j0r0x0c0y0k0o030z0s16150l0d170t101804110w0m1e1d0e0u1f19141g05121l1m0n1h1n0f1a0v1i1o1c13061p1q1j1b1k071r'],
+    [[1,0,2,1,0,4,3,8,11,20,31,38,32,14,4], '000d010e0r0f0q02140s0g13030t150h1h0u0i1i16041g1u0v0j171v271j050w1t0k180l2x1k1w282k062y0y190x1l3a0m2l261x292z073b1b1m1a083n2a0z1y2w2j2m3o3c300n2n2b1z1o1n1c402139313p1009413d2c4d1p320o3e3q202o110p4e421d222d33430a2p4f3m3r1q2e123f3g1r3z2f1e23342r4h1f442q4g453s1s2s240b4i2g4c3t252t3h0c46353i3u2u4j2h37472v2i363v383j3k3l3x4l3w484k494m4n3y4a4b4o'],
+    [[0,0,0,3,8,14,17,25,31,41,22,8], '0e0f0r0s0d010g15140t160q020u1i0h1h001j1713031k0v1v0i1u1w181x1l280w291g27040j191y2a1m2b2l1a0x1z2y2m1t2k052x0k2z2n1n0y2c2o0l1b301o2031212p2d3b262e3c1c3a0z06323d1p3o0m2q333e2r3p223q103n1d3f2f2w1q2j412s423s0n403g07343r1e2335440843112t2g3t1r0o4e3h4f45244g464h1f2h393u3m4d091s3i4i12363j0p474j2u252i3v374k0a2v3z3w48490b4a3k3x4c384l3y3l4b4n0c4m4o'],
+    [[0,0,0,2,6,7,16,59,55,95,43,6], '000i800h010z0j100k1g1h0y11021i1x0l1y121z1j1f032e2f13200m2g1k2h212w142v2x1l0n2c1v7p7n7o2y7q1w22041e2i2t7r7m7s153d1m2z2j3a7u3e3c7t3r0x0o237v3f7w487l304p162k567x3v3u1n2d7y5n3g24313h053w7z640p3t722l6l1o3x3i173y4b4c7j25322u4d2m3z3j0q4t064s4a4e26184f1p334u404v4g5a0r3b4w3k1q2n4r2759673468197k2o5c5b4h3l410g29071s5d66695r1b6a42354y4x6o5s0s28581r0u5q3m1t2p2q6q2a5e6p5t6b5u3s5f1a4i6r375075434j6s4z2r5g6n1c360t6d086c3n5v3o765p381d78770v4k2b6t456e442s1u515h5w797a46743p49094m4l5x6u536v5y393q4n7b5i5l0w52546g6f5k5j476x6h617c6w4q5z4o0a605762556i0d6y7d7e5m6z650b6j7f7g636m706k5o710e0c7h730f7i']
+  ];
+  var SFBOOK = [[1,0,1,3,2,4,3,5,4,6,6,6,5,8,4,7,3,7,46], '1o1n1p1m1q1l1r1k1s1j1t1u1i1v1h1w1g1x1f1y1e1d1z201c211b221a24232526191718271615281429132a122b110z2d0x100y2c0w2f2h0u0v2e0t0q0r0s0o2g0p0m0n2i0l0j030102002q2r2s2t2u392p2j2k2l2m2n2o2w333435363738322x2y2z30313a0608090a052v3c3b04070f0g0i0k0h0b0c0e0d'];
+  var L96 = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 156, 172, 188, 212, 240, 276, 320, 384, 448, 512, 576, 640, 704, 768, 832, 896, 960, 1024];
+  var L64 = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 72, 80, 88, 100, 112, 124, 140, 156, 172, 192, 216, 240, 268, 304, 344, 384, 424, 464, 504, 544, 584, 624, 664, 704, 744, 784, 824, 864, 904, 944, 984, 1024];
+  var L48 = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 72, 80, 88, 96, 108, 120, 132, 144, 160, 176, 196, 216, 240, 264, 292, 320, 352, 384, 416, 448, 480, 512, 544, 576, 608, 640, 672, 704, 736, 768, 800, 832, 864, 896, 928, 1024];
+  var L32 = L48.slice(0, -1).concat([960, 992, 1024]);
+  var L24 = [0, 4, 8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 52, 60, 68, 76, 84, 92, 100, 108, 116, 124, 136, 148, 160, 172, 188, 204, 220, 240, 260, 284, 308, 336, 364, 396, 432, 468, 508, 552, 600, 652, 704, 768, 832, 896, 960, 1024];
+  var L16 = [0, 8, 16, 24, 32, 40, 48, 56, 64, 72, 80, 88, 100, 112, 124, 136, 148, 160, 172, 184, 196, 212, 228, 244, 260, 280, 300, 320, 344, 368, 396, 424, 456, 492, 532, 572, 616, 664, 716, 772, 832, 896, 960, 1024];
+  var L8 = [0, 12, 24, 36, 48, 60, 72, 84, 96, 108, 120, 132, 144, 156, 172, 188, 204, 220, 236, 252, 268, 288, 308, 328, 348, 372, 396, 420, 448, 476, 508, 544, 580, 620, 664, 712, 764, 820, 880, 944, 1024];
+  var S96 = [0, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 92, 128], S48 = [0, 4, 8, 12, 16, 20, 28, 36, 44, 56, 68, 80, 96, 112, 128], S24 = [0, 4, 8, 12, 16, 20, 24, 28, 36, 44, 52, 64, 76, 92, 108, 128];
+  var S16 = [0, 4, 8, 12, 16, 20, 24, 28, 32, 40, 48, 60, 72, 88, 108, 128], S8 = [0, 4, 8, 12, 16, 20, 24, 28, 36, 44, 52, 60, 72, 88, 108, 128];
+  var LONG = [L96, L96, L64, L48, L48, L32, L24, L24, L16, L16, L16, L8, L8], SHORT = [S96, S96, S96, S48, S48, S48, S24, S24, S16, S16, S16, S8, S8];
+  var TNSL = [31, 31, 34, 40, 42, 51, 46, 46, 42, 42, 42, 39, 39], TNSS = [9, 9, 10, 14, 14, 14, 14, 14, 14, 14, 14, 14, 14];
   var RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350];
-  function readBuf(blob) {
-    if (blob.arrayBuffer) return blob.arrayBuffer();
-    return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { no(r.error); }; r.readAsArrayBuffer(blob); });
+
+  function unpack(b) { var v = new Uint16Array(b[1].length / 2); for (var i = 0; i < v.length; i++) v[i] = parseInt(b[1].substr(i * 2, 2), 36); return { c: b[0], v: v }; }
+  var HB = BOOKS.map(unpack), HSF = unpack(SFBOOK);
+  /* 每本码表怎么把编号还原成 4 个或 2 个数：[几个数, 进制, 减去多少, 是否另有符号位] */
+  var KIND = [null, [4, 3, 1, 0], [4, 3, 1, 0], [4, 3, 0, 1], [4, 3, 0, 1], [2, 9, 4, 0], [2, 9, 4, 0], [2, 8, 0, 1], [2, 8, 0, 1], [2, 13, 0, 1], [2, 13, 0, 1], [2, 17, 0, 1]];
+  var P43 = new Float64Array(8192); (function () { for (var i = 0; i < 8192; i++) P43[i] = Math.pow(i, 4 / 3); })();
+
+  /* 反变换：先做 DCT-IV（用一半长度的复数 FFT），再按对称关系展开成两倍长 */
+  function Imdct(M) {
+    var n = M / 2, bits = Math.round(Math.log2(n)), rev = new Uint16Array(n), c = new Float64Array(n / 2), s = new Float64Array(n / 2), tc = new Float64Array(n), ts = new Float64Array(n), re = new Float64Array(n), im = new Float64Array(n), u = new Float64Array(M), i, j;
+    for (i = 0; i < n; i++) { for (var r = 0, k = 0; k < bits; k++) r |= ((i >> k) & 1) << (bits - 1 - k); rev[i] = r; tc[i] = Math.cos(Math.PI * (8 * i + 1) / (8 * M)); ts[i] = Math.sin(Math.PI * (8 * i + 1) / (8 * M)); }
+    for (i = 0; i < n / 2; i++) { c[i] = Math.cos(2 * Math.PI * i / n); s[i] = Math.sin(2 * Math.PI * i / n); }
+    return function (X, off, out) {
+      var k, a, b, p, q, t, h = M / 2, g = 1 / M;
+      for (k = 0; k < n; k++) { a = X[off + 2 * k]; b = X[off + M - 1 - 2 * k]; j = rev[k]; re[j] = a * tc[k] + b * ts[k]; im[j] = b * tc[k] - a * ts[k]; }
+      for (var size = 2; size <= n; size <<= 1) {
+        var half = size >> 1, step = n / size;
+        for (i = 0; i < n; i += size) for (j = 0, k = 0; j < half; j++, k += step) {
+          p = i + j; q = p + half; a = re[q] * c[k] + im[q] * s[k]; b = im[q] * c[k] - re[q] * s[k];
+          re[q] = re[p] - a; im[q] = im[p] - b; re[p] += a; im[p] += b;
+        }
+      }
+      for (k = 0; k < n; k++) { u[2 * k] = (re[k] * tc[k] + im[k] * ts[k]) * g; u[M - 1 - 2 * k] = -(im[k] * tc[k] - re[k] * ts[k]) * g; }
+      for (t = 0; t < h; t++) out[t] = u[t + h];
+      for (; t < 3 * h; t++) out[t] = -u[3 * h - 1 - t];
+      for (; t < 4 * h; t++) out[t] = -u[t - 3 * h];
+    };
   }
+  function sine(n) { var w = new Float64Array(n); for (var i = 0; i < n; i++) w[i] = Math.sin(Math.PI / (2 * n) * (i + 0.5)); return w; }
+  function kbd(n, alpha) {
+    function i0(x) { var s = 1, t = 1; for (var k = 1; k < 60; k++) { t *= (x / (2 * k)) * (x / (2 * k)); s += t; if (t < 1e-14 * s) break; } return s; }
+    var w = new Float64Array(n), sum = 0, a = [], i; for (i = 0; i <= n; i++) { var r = 2 * i / n - 1; a.push(i0(Math.PI * alpha * Math.sqrt(Math.max(0, 1 - r * r)))); sum += a[i]; }
+    var run = 0; for (i = 0; i < n; i++) { run += a[i]; w[i] = Math.sqrt(run / sum); } return w;
+  }
+  var SHARED = null;
+  function shared() { return SHARED || (SHARED = { ml: Imdct(1024), ms: Imdct(128), win: [{ l: sine(1024), s: sine(128) }, { l: kbd(1024, 4), s: kbd(128, 6) }] }); }
+
+  function Decoder(cfg) {
+    if (cfg.aot !== 2 || !(cfg.fi >= 0 && cfg.fi < 13) || cfg.small) throw new Error('AAC 类型 ' + cfg.aot + (cfg.small ? '/960' : ''));
+    var sh = shared(), swbL = LONG[cfg.fi], swbS = SHORT[cfg.fi], tnsL = TNSL[cfg.fi], tnsS = TNSS[cfg.fi];
+    var buf = null, pos = 0, end = 0, state = [], seed = 1, tmp = new Float64Array(2048), acc = new Float64Array(2048), stmp = new Float64Array(256);
+
+    function bits(n) { var v = 0; while (n > 0) { var b = 8 - (pos & 7), t = n < b ? n : b; v = (v << t) | ((buf[pos >> 3] >> (b - t)) & ((1 << t) - 1)); pos += t; n -= t; } return v; }
+    function huff(bk) {
+      var code = 0, first = 0, index = 0, c = bk.c;
+      for (var l = 0; l < c.length; l++) {
+        code |= (buf[pos >> 3] >> (7 - (pos & 7))) & 1; pos++;
+        if (code - c[l] < first) return bk.v[index + code - first];
+        index += c[l]; first = (first + c[l]) << 1; code <<= 1;
+      }
+      throw new Error('码字不对');
+    }
+    function icsInfo() {
+      var o = { seq: 0, shape: 0, max: 0, groups: [1], swb: swbL, short: false };
+      bits(1); o.seq = bits(2); o.shape = bits(1);
+      if (o.seq === 2) { o.short = true; o.swb = swbS; o.max = bits(4); var g = bits(7); for (var i = 6; i >= 0; i--) { if ((g >> i) & 1) o.groups[o.groups.length - 1]++; else o.groups.push(1); } }
+      else { o.max = bits(6); if (bits(1)) throw new Error('带预测'); }
+      if (o.max > o.swb.length - 1) throw new Error('频带数不对');
+      return o;
+    }
+    function tnsData(info) {
+      var t = [], nw = info.short ? 8 : 1;
+      for (var w = 0; w < nw; w++) {
+        var n = bits(info.short ? 1 : 2), fs = [], res = n ? bits(1) : 0;
+        for (var f = 0; f < n; f++) {
+          var o = { len: bits(info.short ? 4 : 6), order: bits(info.short ? 3 : 5), dir: 0, k: [] };
+          if (o.order) { o.dir = bits(1); var cmp = bits(1), cb = 3 + res - cmp; for (var i = 0; i < o.order; i++) { var c = bits(cb); if (c & (1 << (cb - 1))) c -= 1 << cb; o.k.push(Math.sin(c / (((1 << (2 + res)) + (c >= 0 ? -0.5 : 0.5)) / (Math.PI / 2)))); } }
+          fs.push(o);
+        }
+        t.push(fs);
+      }
+      return t;
+    }
+    function ics(info) {                            // 一个声道：分段、增益、频谱
+      var gain = bits(8), ng, g, k, i, w; info = info || icsInfo(); ng = info.groups.length;
+      var cb = new Uint8Array(ng * 64), sf = new Float64Array(ng * 64), esc = info.short ? 7 : 31, eb = info.short ? 3 : 5;
+      for (g = 0; g < ng; g++) for (k = 0; k < info.max;) { var c = bits(4), len = 0, inc; if (c === 12) throw new Error('码表号不对'); while ((inc = bits(eb)) === esc) { len += esc; if (pos > end) throw new Error('数据不够'); } len += inc; if (k + len > info.max || (!len && pos > end)) throw new Error('分段不对'); for (i = 0; i < len; i++) cb[g * 64 + k++] = c; }
+      var s = gain, is = 0, no = gain - 90, firstNoise = true;
+      for (g = 0; g < ng; g++) for (k = 0; k < info.max; k++) {
+        var b = cb[g * 64 + k], x = g * 64 + k;
+        if (!b) continue;
+        if (b >= 14) { is += huff(HSF) - 60; sf[x] = is; }
+        else if (b === 13) { if (firstNoise) { firstNoise = false; no += bits(9) - 256; } else no += huff(HSF) - 60; sf[x] = no; }
+        else { s += huff(HSF) - 60; if (s < 0 || s > 255) throw new Error('增益不对'); sf[x] = s; }
+      }
+      var pulse = null;
+      if (bits(1)) { if (info.short) throw new Error('脉冲不对'); var np = bits(2) + 1, st = bits(6), at = info.swb[st]; if (at === undefined) throw new Error('脉冲不对'); pulse = []; for (i = 0; i < np; i++) { at += bits(5); pulse.push([at, bits(4)]); } }
+      var tns = bits(1) ? tnsData(info) : null;
+      if (bits(1)) throw new Error('带增益控制');
+      var q = new Int32Array(1024), w0 = 0, swb = info.swb;
+      for (g = 0; g < ng; g++) {
+        for (k = 0; k < info.max; k++) {
+          var bk = cb[g * 64 + k]; if (!bk || bk > 11) continue;
+          var kd = KIND[bk], hb = HB[bk - 1], n = kd[0], bs = kd[1], sub = kd[2], sg = kd[3];
+          for (w = 0; w < info.groups[g]; w++) {
+            var a = (w0 + w) * 128 + swb[k], e = (w0 + w) * 128 + swb[k + 1];
+            for (; a < e; a += n) {
+              var v = huff(hb);
+              for (i = n - 1; i >= 0; i--) { q[a + i] = v % bs - sub; v = (v / bs) | 0; }
+              if (sg) {
+                for (i = 0; i < n; i++) if (q[a + i] && bits(1)) q[a + i] = -q[a + i];
+                if (bk === 11) for (i = 0; i < 2; i++) if (q[a + i] === 16 || q[a + i] === -16) { var m = 4; while (bits(1)) if (++m > 12) throw new Error('数值过大'); var z = (1 << m) + bits(m); q[a + i] = q[a + i] < 0 ? -z : z; }
+              }
+            }
+          }
+        }
+        w0 += info.groups[g];
+        if (pos > end) throw new Error('数据不够');
+      }
+      if (pulse) pulse.forEach(function (p) { if (p[0] < 1024) q[p[0]] += q[p[0]] > 0 ? p[1] : -p[1]; });
+      var X = new Float64Array(1024); w0 = 0;
+      for (g = 0; g < ng; g++) {
+        for (k = 0; k < info.max; k++) {
+          var bb = cb[g * 64 + k]; if (!bb || bb >= 14) continue;
+          for (w = 0; w < info.groups[g]; w++) {
+            var a1 = (w0 + w) * 128 + swb[k], e1 = (w0 + w) * 128 + swb[k + 1], y;
+            if (bb === 13) { var en = 0; for (y = a1; y < e1; y++) { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; X[y] = seed; en += seed * seed; } var sc = Math.pow(2, 0.25 * sf[g * 64 + k]) / Math.sqrt(en || 1); for (y = a1; y < e1; y++) X[y] *= sc; }
+            else { var gn = Math.pow(2, 0.25 * (sf[g * 64 + k] - 100)); for (y = a1; y < e1; y++) { var qv = q[y]; if (qv) X[y] = (qv > 0 ? P43[qv] : -P43[-qv]) * gn; } }
+          }
+        }
+        w0 += info.groups[g];
+      }
+      return { info: info, cb: cb, sf: sf, X: X, tns: tns };
+    }
+    function stereo(A, B, ms, used) {               // 和差立体声、强度立体声
+      var info = A.info, w0 = 0;
+      for (var g = 0; g < info.groups.length; g++) {
+        for (var k = 0; k < info.max; k++) {
+          var x = g * 64 + k, ca = A.cb[x], cb = B.cb[x], on = ms === 2 || (ms === 1 && used[x]);
+          for (var w = 0; w < info.groups[g]; w++) {
+            var a = (w0 + w) * 128 + info.swb[k], e = (w0 + w) * 128 + info.swb[k + 1], y;
+            if (cb >= 14) { var sc = (cb === 15 ? 1 : -1) * (on ? -1 : 1) * Math.pow(0.5, 0.25 * B.sf[x]); for (y = a; y < e; y++) B.X[y] = A.X[y] * sc; }
+            else if (on && ca < 13 && cb < 13) for (y = a; y < e; y++) { var m = A.X[y], s = B.X[y]; A.X[y] = m + s; B.X[y] = m - s; }
+          }
+        }
+        w0 += info.groups[g];
+      }
+    }
+    function tnsApply(c) {
+      if (!c.tns) return;
+      var info = c.info, nb = info.swb.length - 1, lim = Math.min(info.short ? tnsS : tnsL, info.max), maxOrd = info.short ? 7 : 12;
+      c.tns.forEach(function (fs, w) {
+        var bottom = nb;
+        fs.forEach(function (f) {
+          var top = bottom, ord = Math.min(f.order, maxOrd); bottom = Math.max(top - f.len, 0); if (!ord) return;
+          var lpc = [1], i, m, b; for (m = 1; m <= ord; m++) { b = lpc.slice(); for (i = 1; i < m; i++) b[i] = lpc[i] + f.k[m - 1] * lpc[m - i]; b[m] = f.k[m - 1]; lpc = b; }
+          var s = w * 128 + info.swb[Math.min(bottom, lim)], e = w * 128 + info.swb[Math.min(top, lim)], X = c.X, y, v;
+          if (f.dir) for (y = e - 1; y >= s; y--) { v = X[y]; for (i = 1; i <= ord && y + i < e; i++) v -= lpc[i] * X[y + i]; X[y] = v; }
+          else for (y = s; y < e; y++) { v = X[y]; for (i = 1; i <= ord && y - i >= s; i++) v -= lpc[i] * X[y - i]; X[y] = v; }
+        });
+      });
+    }
+    function synth(c, idx) {
+      var st = state[idx] || (state[idx] = { shape: c.info.shape, ov: new Float64Array(1024) }), seq = c.info.seq, W = sh.win[c.info.shape], V = sh.win[st.shape], out = new Float32Array(1024), ov = st.ov, n, w;
+      if (seq !== 2) {
+        sh.ml(c.X, 0, tmp);
+        if (seq === 3) { for (n = 0; n < 448; n++) tmp[n] = 0; for (; n < 576; n++) tmp[n] *= V.s[n - 448]; } else for (n = 0; n < 1024; n++) tmp[n] *= V.l[n];
+        if (seq === 1) { for (n = 448; n < 576; n++) tmp[1024 + n] *= W.s[575 - n]; for (; n < 1024; n++) tmp[1024 + n] = 0; } else for (n = 0; n < 1024; n++) tmp[1024 + n] *= W.l[1023 - n];
+        for (n = 0; n < 1024; n++) { out[n] = (ov[n] + tmp[n]) / 32768; ov[n] = tmp[1024 + n]; }
+      } else {
+        acc.fill(0);
+        for (w = 0; w < 8; w++) { sh.ms(c.X, w * 128, stmp); var U = w ? W.s : V.s; for (n = 0; n < 128; n++) { acc[448 + w * 128 + n] += stmp[n] * U[n]; acc[576 + w * 128 + n] += stmp[128 + n] * W.s[127 - n]; } }
+        for (n = 0; n < 1024; n++) { out[n] = (ov[n] + acc[n]) / 32768; ov[n] = acc[1024 + n]; }
+      }
+      st.shape = c.info.shape;
+      return out;
+    }
+    function skipPce() {
+      bits(4); bits(2); bits(4); var f = bits(4), s = bits(4), b = bits(4), l = bits(2), a = bits(3), c = bits(4), i;
+      if (bits(1)) bits(4); if (bits(1)) bits(4); if (bits(1)) bits(3);
+      for (i = 0; i < f + s + b; i++) bits(5); for (i = 0; i < l + a; i++) bits(4); for (i = 0; i < c; i++) bits(5);
+      pos = (pos + 7) & ~7; i = bits(8); pos += i * 8;
+    }
+    return {
+      reset: function () { state = []; },
+      frame: function (u8) {
+        buf = u8; pos = 0; end = u8.length * 8;
+        var out = [], chans = [], id, n, a, b, i;
+        while (true) {
+          if (pos + 3 > end) throw new Error('数据不够');
+          id = bits(3);
+          if (id === 7) break;
+          if (id === 0 || id === 3) { bits(4); a = ics(null); chans.push(a); }
+          else if (id === 1) {
+            bits(4); var info = null, ms = 0, used = null;
+            if (bits(1)) { info = icsInfo(); ms = bits(2); if (ms === 3) throw new Error('立体声标记不对'); if (ms === 1) { used = new Uint8Array(info.groups.length * 64); for (n = 0; n < info.groups.length; n++) for (i = 0; i < info.max; i++) used[n * 64 + i] = bits(1); } }
+            a = ics(info); b = ics(info);
+            if (info) stereo(a, b, ms, used);
+            chans.push(a, b);
+          }
+          else if (id === 4) { bits(4); a = bits(1); n = bits(8); if (n === 255) n += bits(8); if (a) pos = (pos + 7) & ~7; pos += n * 8; }
+          else if (id === 5) skipPce();
+          else if (id === 6) { n = bits(4); if (n === 15) n += bits(8) - 1; pos += n * 8; }
+          else throw new Error('不认识的部分');
+          if (pos > end) throw new Error('数据不够');
+        }
+        for (i = 0; i < chans.length; i++) { tnsApply(chans[i]); out.push(synth(chans[i], i)); }
+        return out;
+      }
+    };
+  }
+
+  /* 一口气解完。data 是一帧接一帧连着的，sizes 是每帧多长。坏帧用静音顶上，坏得多就算失败 */
+  root.RofAac = {
+    rates: RATES, Decoder: Decoder, Imdct: Imdct,
+    decode: function (cfg, data, sizes) {
+      var d = Decoder(cfg), n = sizes.length, L = new Float32Array(n * 1024), R = null, at = 0, bad = 0, why = '', got = 0;
+      for (var i = 0; i < n; i++) {
+        var o = null;
+        try { if (sizes[i] > 0) o = d.frame(data.subarray(at, at + sizes[i])); } catch (e) { bad++; why = why || e.message; }
+        at += sizes[i];
+        if (!o || !o.length) continue;
+        got++;
+        var p = o.length > 2 ? 1 : 0;             // 多声道时第一个是中置，取后面的左右
+        L.set(o[p], i * 1024);
+        if (o[p + 1]) { if (!R) R = new Float32Array(n * 1024); R.set(o[p + 1], i * 1024); }
+      }
+      if (!got || bad > n * 0.1 + 2) throw new Error('坏帧 ' + bad + '/' + n + ' ' + why);
+      return { ch: R ? [L, R] : [L], sr: RATES[cfg.fi], bad: bad, frames: n };
+    }
+  };
+})(typeof self !== 'undefined' ? self : globalThis);
+
+/* ---------- 打开视频，只取声音 ----------
+   只读文件里声音那几小块，几百兆的视频也不用整个读进内存。
+   先用上面自带的解码器；不是 AAC-LC 或解不开，再换浏览器自带的几种办法。每一步都记下来，失败时写给用户看。 */
+(function (root) {
+  'use strict';
+  var RATES = root.RofAac.rates, MAXSEC = 120;
+  function err(code, msg) { var e = new Error(msg || code); e.code = code; return e; }
+  function why(e) { return e ? (e.name && e.name !== 'Error' ? e.name + ' ' : '') + (e.message || e) : '未知'; }
+
+  /* ----- 读文件：分段读 → 换一种读法 → 整个读进来 ----- */
+  function viaReader(blob) { return new Promise(function (ok, no) { var r = new FileReader(); r.onload = function () { ok(r.result); }; r.onerror = function () { no(r.error || new Error('FileReader')); }; r.readAsArrayBuffer(blob); }); }
+  async function readBlob(blob) {
+    var a = null, first = null;
+    if (blob.arrayBuffer) { try { a = await blob.arrayBuffer(); } catch (e) { first = e; } }
+    if (!a || a.byteLength < blob.size) { try { a = await viaReader(blob); } catch (e) { throw first || e; } }
+    if (a.byteLength < blob.size) throw new Error('只读到 ' + a.byteLength + '/' + blob.size);
+    return a;
+  }
+  function source(file, log) {
+    var mem = null, noted = false;
+    async function whole() {
+      if (mem) return mem;
+      if (file.size > 700e6) throw err('read', '文件太大，没法整个读进来');
+      var a;
+      try { a = await readBlob(file); }
+      catch (e) {
+        log.push('整读失败 ' + why(e));
+        var u = null;
+        try { u = URL.createObjectURL(file); a = await (await fetch(u)).arrayBuffer(); if (!a.byteLength) throw new Error('空'); log.push('改用地址读'); }
+        catch (e2) { log.push('地址读失败 ' + why(e2)); throw err('read', why(e)); }
+        finally { if (u) URL.revokeObjectURL(u); }
+      }
+      mem = new Uint8Array(a); return mem;
+    }
+    return {
+      size: file.size, whole: whole,
+      get: async function (from, to) {
+        to = Math.min(to, file.size);
+        if (!mem) {
+          try { return new Uint8Array(await readBlob(file.slice(from, to))); }
+          catch (e) { if (!noted) { noted = true; log.push('分段读失败 ' + why(e)); } }
+          await whole();
+        }
+        return mem.subarray(from, to);
+      }
+    };
+  }
+
+  /* ----- 拆 mp4 / mov ----- */
+  function view(u) { return new DataView(u.buffer, u.byteOffset, u.byteLength); }
+  function name4(v, p) { return String.fromCharCode(v.getUint8(p), v.getUint8(p + 1), v.getUint8(p + 2), v.getUint8(p + 3)); }
   function boxes(v, from, to, f) {
     while (from + 8 <= to) {
-      var n = v.getUint32(from), h = 8, t = String.fromCharCode(v.getUint8(from + 4), v.getUint8(from + 5), v.getUint8(from + 6), v.getUint8(from + 7));
+      var n = v.getUint32(from), h = 8;
       if (n === 1 && from + 16 <= to) { n = v.getUint32(from + 8) * 4294967296 + v.getUint32(from + 12); h = 16; } else if (n === 0) n = to - from;
       if (n < h || from + n > to) break;
-      f(t, from + h, from + n); from += n;
+      f(name4(v, from + 4), from + h, from + n, from); from += n;
     }
   }
-  async function findMoov(file) {
-    var at = 0;
-    while (at + 16 <= file.size) {
-      var v = new DataView(await readBuf(file.slice(at, at + 16))), n = v.getUint32(0), t = v.getUint32(4), h = 8;
-      if (n === 1) { n = v.getUint32(8) * 4294967296 + v.getUint32(12); h = 16; } else if (n === 0) n = file.size - at;
-      if (n < h) return null;
-      if (t === 0x6d6f6f76) return n > 64e6 ? null : new DataView(await readBuf(file.slice(at + h, at + n)));   // moov
-      at += n;
+  async function topBoxes(src) {                    // 只看每一大块的开头，不读内容
+    var at = 0, out = [];
+    while (at + 8 <= src.size && out.length < 20000) {
+      var v = view(await src.get(at, at + 16)), n = v.getUint32(0), t = name4(v, 4), h = 8;
+      if (n === 1 && v.byteLength >= 16) { n = v.getUint32(8) * 4294967296 + v.getUint32(12); h = 16; } else if (n === 0) n = src.size - at;
+      if (n < h || !/^[\w \xa9.-]{4}$/.test(t)) break;
+      out.push({ t: t, at: at, h: h, end: Math.min(src.size, at + n) }); at += n;
     }
-    return null;
+    return out;
   }
   function descLen(v, p) { var n = 0, b, i = 0; do { b = v.getUint8(p++); n = n * 128 + (b & 127); } while (b & 128 && ++i < 4); return [n, p]; }
-  function aacConfig(v, from, to) {              // 在 stsd 里找 esds，取出 AudioSpecificConfig
-    for (var p = from; p + 8 < to; p++) {
+  function aacConfig(v, from, to) {              // 在声音格式说明里找 esds，取出 AAC 的参数
+    for (var p = from; p + 12 < to; p++) {
       if (v.getUint32(p) !== 0x65736473) continue;
       var q = p + 8, x, tag;
       while (q < to - 2) {
         tag = v.getUint8(q++); x = descLen(v, q); q = x[1];
         if (tag === 3) { var fl = v.getUint8(q + 2); q += 3 + (fl & 128 ? 2 : 0) + (fl & 32 ? 2 : 0); if (fl & 64) q += 1 + v.getUint8(q); }
-        else if (tag === 4) { if (v.getUint8(q) !== 0x40) return null; q += 13; }
-        else if (tag === 5) { var b = v.getUint16(q), aot = b >> 11, fi = (b >> 7) & 15, ch = (b >> 3) & 15; if (fi === 15 || !ch || aot > 30) return null; return { aot: aot === 5 || aot === 29 ? 2 : aot, fi: fi, ch: ch }; }
+        else if (tag === 4) { var oti = v.getUint8(q); if (oti !== 0x40 && oti !== 0x67) return { bad: '类型 0x' + oti.toString(16) }; q += 13; }
+        else if (tag === 5) {
+          var bit = q * 8, B = function (n) { var r = 0; while (n--) { r = r * 2 + ((v.getUint8(bit >> 3) >> (7 - (bit & 7))) & 1); bit++; } return r; };
+          var aot = B(5); if (aot === 31) aot = 32 + B(6);
+          var fi = B(4); if (fi === 15) { var hz = B(24); fi = RATES.indexOf(hz); }
+          var ch = B(4);
+          if (aot === 5 || aot === 29) { if (B(4) === 15) B(24); aot = B(5); if (aot === 31) aot = 32 + B(6); }     // 高频另存的那种，只解基础部分，时间不受影响
+          return { aot: aot, fi: fi, ch: ch, small: B(1) === 1, asc: [q, q + x[0]] };
+        }
         else q += x[0];
       }
       return null;
@@ -352,77 +655,141 @@
     return null;
   }
   function parseMoov(v) {
-    var info = { when: '', whenKind: '', track: null }, end = v.byteLength;
-    function full(v, p) { return v.getUint8(p); }
+    var info = { when: null, whenKind: '', tracks: [], trex: {} }, end = v.byteLength;
     boxes(v, 0, end, function (t, a, z) {
-      if (t === 'mvhd') { var s = full(v, a) ? v.getUint32(a + 4) * 4294967296 + v.getUint32(a + 8) : v.getUint32(a + 4); if (s > 3e9) { info.when = new Date((s - 2082844800) * 1000); info.whenKind = 'file'; } }
-      if (t !== 'trak' || info.track) return;
-      var tk = {};
-      (function walk(a, z) {
+      if (t === 'mvhd') { var s = v.getUint8(a) ? v.getUint32(a + 4) * 4294967296 + v.getUint32(a + 8) : v.getUint32(a + 4); if (s > 3e9) { info.when = new Date((s - 2082844800) * 1000); info.whenKind = 'file'; } }
+      if (t === 'mvex') boxes(v, a, z, function (t, a) { if (t === 'trex') info.trex[v.getUint32(a + 4)] = v.getUint32(a + 16); });
+      if (t !== 'trak') return;
+      var tk = { n: 0, con: 0, scn: 0 };
+      (function walk(a, z, up) {
         boxes(v, a, z, function (t, a, z) {
-          if (t === 'mdia' || t === 'minf' || t === 'stbl') walk(a, z);
-          else if (t === 'hdlr') tk.type = v.getUint32(a + 8);
-          else if (t === 'stsd') { tk.fmt = v.getUint32(a + 12); if (tk.fmt === 0x6d703461) tk.aac = aacConfig(v, a, z); }
+          if (t === 'mdia' || t === 'minf' || t === 'stbl') walk(a, z, t);
+          else if (t === 'tkhd') tk.id = v.getUint32(a + (v.getUint8(a) ? 20 : 12));
+          else if (t === 'hdlr') { if (up === 'mdia') tk.type = name4(v, a + 8); }      // 苹果的 mov 在 minf 里还有一个 hdlr，说的是数据存哪，不能拿来判断是不是声音
+          else if (t === 'stsd') { tk.fmt = v.getUint32(a + 4) ? name4(v, a + 12) : ''; if (tk.fmt === 'mp4a') tk.aac = aacConfig(v, a, z); }
           else if (t === 'stsz') { tk.size = v.getUint32(a + 4); tk.n = v.getUint32(a + 8); tk.sz = a + 12; }
           else if (t === 'stsc') { tk.sc = a + 8; tk.scn = v.getUint32(a + 4); }
           else if (t === 'stco' || t === 'co64') { tk.co = a + 8; tk.con = v.getUint32(a + 4); tk.wide = t === 'co64'; }
         });
-      })(a, z);
-      if (tk.type === 0x736f756e && tk.aac && tk.n && tk.con) info.track = tk;       // soun
+      })(a, z, 'trak');
+      if (tk.type === 'soun') info.tracks.push(tk);
     });
     /* 苹果相册写的拍摄时间，自带时区；转存、剪辑后也还在 */
-    var u = new Uint8Array(v.buffer, v.byteOffset, end), m = null;
-    for (var i = 0; i + 24 <= end && !m; i++) if (u[i] === 50 && u[i + 1] === 48 && u[i + 4] === 45 && u[i + 10] === 84) {
-      var str = ''; for (var k = 0; k < 24; k++) str += String.fromCharCode(u[i + k]);
+    var m = null;
+    for (var i = 0; i + 24 <= end && !m; i++) if (v.getUint8(i) === 50 && v.getUint8(i + 1) === 48 && v.getUint8(i + 4) === 45 && v.getUint8(i + 10) === 84) {
+      var str = ''; for (var k = 0; k < 24; k++) str += String.fromCharCode(v.getUint8(i + k));
       m = str.match(/^(20\d\d)-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)([+-]\d\d):?(\d\d)/);
     }
     if (m) { info.when = { txt: m[2] + '-' + m[3] + ' ' + m[4] + ':' + m[5] + ':' + m[6], ms: Date.parse(m[1] + '-' + m[2] + '-' + m[3] + 'T' + m[4] + ':' + m[5] + ':' + m[6] + m[7] + ':' + m[8]) }; info.whenKind = 'shot'; }
     else if (info.when) { var d = info.when, p2 = function (x) { return (x < 10 ? '0' : '') + x; }; info.when = { txt: p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()) + ':' + p2(d.getSeconds()), ms: d.getTime() }; }
     return info;
   }
-  async function pullAac(file, v, tk, maxSec) {
-    var parts = [], i, c, s = 0, sci = 0, runs = [], limit = Math.min(tk.n, Math.ceil(maxSec * RATES[tk.aac.fi] / 1024));
-    for (c = 0; c < tk.con && s < limit; c++) {
+  function plan(v, tk, limit) {                     // 普通 mp4：声音每一小块在文件的哪里
+    var runs = [], s = 0, sci = 0;
+    for (var c = 0; c < tk.con && s < limit; c++) {
       while (sci + 1 < tk.scn && v.getUint32(tk.sc + (sci + 1) * 12) <= c + 1) sci++;
       var per = v.getUint32(tk.sc + sci * 12 + 4), at = tk.wide ? v.getUint32(tk.co + c * 8) * 4294967296 + v.getUint32(tk.co + c * 8 + 4) : v.getUint32(tk.co + c * 4), sizes = [], sum = 0;
-      for (i = 0; i < per && s < limit; i++, s++) { var n = tk.size || v.getUint32(tk.sz + s * 4); sizes.push(n); sum += n; }
-      var last = runs[runs.length - 1];
-      if (last && last.at + last.len === at) { last.len += sum; last.sizes = last.sizes.concat(sizes); } else runs.push({ at: at, len: sum, sizes: sizes });
+      for (var i = 0; i < per && s < limit; i++, s++) { var n = tk.size || v.getUint32(tk.sz + s * 4); sizes.push(n); sum += n; }
+      add(runs, at, sum, sizes);
     }
-    for (i = 0; i < runs.length; i++) {
-      var r = runs[i], u = new Uint8Array(await readBuf(file.slice(r.at, r.at + r.len))), o = 0;
-      r.sizes.forEach(function (n) {
-        if (n && o + n <= u.length) { var L = n + 7, a = tk.aac; parts.push(new Uint8Array([0xff, 0xf1, ((a.aot - 1) & 3) << 6 | a.fi << 2 | a.ch >> 2, (a.ch & 3) << 6 | L >> 11, L >> 3 & 255, (L & 7) << 5 | 31, 0xfc]), u.subarray(o, o + n)); }
-        o += n;
+    return runs;
+  }
+  function add(runs, at, sum, sizes) {
+    var last = runs[runs.length - 1];
+    if (last && last.at + last.len === at && last.sizes.length < 4000) { last.len += sum; for (var i = 0; i < sizes.length; i++) last.sizes.push(sizes[i]); } else runs.push({ at: at, len: sum, sizes: sizes });
+  }
+  async function planFragments(src, tops, info, tk, limit) {        // 分片 mp4：每一片开头各有一张表
+    var runs = [], s = 0;
+    for (var i = 0; i < tops.length && s < limit; i++) {
+      if (tops[i].t !== 'moof') continue;
+      var mf = tops[i], v = view(await src.get(mf.at + mf.h, mf.end));
+      boxes(v, 0, v.byteLength, function (t, a, z) {
+        if (t !== 'traf') return;
+        var hd = null, at = 0;
+        boxes(v, a, z, function (t, a) {
+          if (t === 'tfhd') {
+            var fl = v.getUint32(a) & 0xffffff, p = a + 8; hd = { id: v.getUint32(a + 4), base: mf.at, size: info.trex[v.getUint32(a + 4)] || 0 };
+            if (fl & 1) { hd.base = v.getUint32(p) * 4294967296 + v.getUint32(p + 4); p += 8; } if (fl & 2) p += 4; if (fl & 8) p += 4; if (fl & 16) hd.size = v.getUint32(p); at = hd.base;
+          } else if (t === 'trun' && hd && hd.id === tk.id) {
+            var f = v.getUint32(a) & 0xffffff, n = v.getUint32(a + 4), q = a + 8, sizes = [], sum = 0;
+            if (f & 1) { at = hd.base + v.getInt32(q); q += 4; } if (f & 4) q += 4;
+            for (var k = 0; k < n && s < limit; k++, s++) { if (f & 256) q += 4; var z2 = hd.size; if (f & 512) { z2 = v.getUint32(q); q += 4; } if (f & 1024) q += 4; if (f & 2048) q += 4; sizes.push(z2); sum += z2; }
+            add(runs, at, sum, sizes); at += sum;
+          }
+        });
       });
     }
-    return { buf: await readBuf(new Blob(parts)), cut: limit < tk.n };
+    return runs;
   }
-  function decode(buf) {
-    var A = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!A) return Promise.reject(new Error('no audio'));
-    return new Promise(function (ok, no) { var p = new A(2, 44100, 44100).decodeAudioData(buf, ok, no); if (p && p.then) p.then(ok, no); });
+  async function gather(src, runs) {
+    var total = 0, sizes = [], i, k;
+    runs.forEach(function (r) { total += r.len; for (var j = 0; j < r.sizes.length; j++) sizes.push(r.sizes[j]); });
+    var data = new Uint8Array(total), at = 0;
+    for (i = 0; i < runs.length; i += 6) {                 // 一次并着读 6 块
+      var part = await Promise.all(runs.slice(i, i + 6).map(function (r) { return src.get(r.at, r.at + r.len); }));
+      for (k = 0; k < part.length; k++) { data.set(part[k].subarray(0, runs[i + k].len), at); at += runs[i + k].len; }
+    }
+    return { data: data, sizes: sizes };
   }
-  var MAXSEC = 180;
-  root.RofAudio = async function (file) {
-    var info = { when: '', whenKind: '' }, v = null, cut = false, audio = null;
-    try { v = await findMoov(file); if (v) info = parseMoov(v); } catch (e) { v = null; }
-    if (v && info.track) { try { var got = await pullAac(file, v, info.track, MAXSEC); cut = got.cut; audio = await decode(got.buf); if (audio.duration < 0.05) audio = null; } catch (e) { audio = null; } }
-    if (!audio) { if (file.size > 300e6) throw new Error('big'); cut = false; audio = await decode(await readBuf(file)); }      // 其他格式：整个交给浏览器试
-    return { audio: audio, when: info.when, whenKind: info.whenKind, cut: cut };
-  };
+
+  /* 打开：能拆出 AAC 就给 aac，拆不出也把已知的信息带回去 */
+  async function open(file, log) {
+    if (!file.size) throw err('empty');
+    var src = source(file, log), out = { src: src, file: file, when: null, whenKind: '', aac: null, cut: false, fmt: '', hasTrack: null };
+    var tops = await topBoxes(src), mv = tops.filter(function (b) { return b.t === 'moov'; })[0];
+    log.push((file.type || '?') + ' ' + (file.size / 1e6).toFixed(1) + 'MB ' + (tops.slice(0, 6).map(function (b) { return b.t.trim(); }).join(',') || '不是 mp4'));
+    if (!mv) return out;
+    if (mv.end - mv.at > 80e6) { log.push('目录太大'); return out; }
+    var v = view(await src.get(mv.at + mv.h, mv.end)), info = parseMoov(v);
+    out.when = info.when; out.whenKind = info.whenKind; out.hasTrack = info.tracks.length > 0;
+    out.fmt = info.tracks.map(function (t) { return t.fmt; }).join('+');
+    var tk = info.tracks.filter(function (t) { return t.aac && !t.aac.bad; })[0];
+    log.push('声音轨 ' + (out.fmt || '无') + (tk ? ' AAC' + tk.aac.aot + ' ' + (RATES[tk.aac.fi] || '?') + 'Hz ' + tk.aac.ch + '声道' : ''));
+    if (!tk) return out;
+    var limit = Math.ceil(MAXSEC * (RATES[tk.aac.fi] || 48000) / 1024), runs = tk.n ? plan(v, tk, limit) : await planFragments(src, tops, info, tk, limit);
+    var got = await gather(src, runs);
+    if (!got.sizes.length) { log.push('声音轨是空的'); return out; }
+    out.cut = tk.n > limit || (!tk.n && got.sizes.length >= limit);
+    out.aac = { cfg: { aot: tk.aac.aot, fi: tk.aac.fi, ch: tk.aac.ch, small: tk.aac.small }, data: got.data, sizes: got.sizes };
+    log.push(got.sizes.length + ' 帧 ' + Math.round(got.data.length / 1024) + 'KB');
+    return out;
+  }
+
+  /* ----- 备用：浏览器自带的解码 ----- */
+  function adts(aac) {
+    var c = aac.cfg, n = aac.sizes.length, out = new Uint8Array(aac.data.length + 7 * n), at = 0, o = 0;
+    for (var i = 0; i < n; i++) { var s = aac.sizes[i], L = s + 7; out[o] = 0xff; out[o + 1] = 0xf1; out[o + 2] = ((c.aot - 1) & 3) << 6 | c.fi << 2 | c.ch >> 2; out[o + 3] = (c.ch & 3) << 6 | L >> 11; out[o + 4] = L >> 3 & 255; out[o + 5] = (L & 7) << 5 | 31; out[o + 6] = 0xfc; out.set(aac.data.subarray(at, at + s), o + 7); at += s; o += L; }
+    return out.buffer;
+  }
+  function sysDecode(buf) {
+    var A = root.OfflineAudioContext || root.webkitOfflineAudioContext; if (!A) return Promise.reject(new Error('没有音频接口'));
+    return new Promise(function (ok, no) { var t = setTimeout(function () { no(new Error('超时')); }, 60000), done = function (f) { return function (x) { clearTimeout(t); f(x || new Error('解码失败')); }; }; var p = new A(2, 44100, 44100).decodeAudioData(buf, done(ok), done(no)); if (p && p.then) p.then(done(ok), done(no)); });
+  }
+  async function system(m, log) {
+    var a = null;
+    if (m.aac && m.aac.cfg.ch) { try { a = await sysDecode(adts(m.aac)); if (a.duration < 0.05) { a = null; log.push('系统解码一 太短'); } else log.push('系统解码一 可以'); } catch (e) { log.push('系统解码一 ' + why(e)); } }
+    if (!a) {
+      if (m.src.size > 300e6) throw err('big');
+      try { var w = await m.src.whole(); a = await sysDecode(w.slice().buffer); m.cut = false; log.push('系统解码二 可以'); }
+      catch (e) { if (e.code) throw e; log.push('系统解码二 ' + why(e)); throw err(m.hasTrack === false ? 'silent' : 'codec', why(e)); }
+    }
+    var ch = []; for (var c = 0; c < Math.min(2, a.numberOfChannels); c++) ch.push(new Float32Array(a.getChannelData(c)));
+    var lim = MAXSEC * a.sampleRate; if (ch[0].length > lim) { ch = ch.map(function (x) { return x.slice(0, lim); }); m.cut = true; }
+    return { ch: ch, sr: a.sampleRate };
+  }
+  root.RofMedia = { open: open, system: system, adts: adts, maxSec: MAXSEC, why: why };
 })(typeof self !== 'undefined' ? self : globalThis);
 
 /* ---------- 后台线程：算的时候页面不卡 ---------- */
 if (typeof document === 'undefined' && typeof self !== 'undefined' && typeof self.postMessage === 'function' && self.RofCore) {
-  var held = {};
   self.onmessage = function (ev) {
-    var m = ev.data, out;
+    var m = ev.data, out, move = [];
     try {
-      if (m.cmd === 'drop') { delete held[m.id]; return; }
-      if (m.cmd === 'load') { held[m.id] = { ch: m.ch, sr: m.sr }; out = self.RofCore.analyze(m.ch, m.sr); }
-      else out = self.RofCore.analyzeRange(held[m.id].ch, held[m.id].sr, m.from, m.to, m.rps, true);
-      self.postMessage({ job: m.job, out: out });
-    } catch (e) { self.postMessage({ job: m.job, err: String(e) }); }
+      if (m.cmd === 'aac') { var p = self.RofAac.decode(m.cfg, m.data, m.sizes); out = { pcm: p, res: self.RofCore.analyze(p.ch, p.sr) }; move = p.ch.map(function (c) { return c.buffer; }); }
+      else if (m.cmd === 'load') out = self.RofCore.analyze(m.ch, m.sr);
+      else out = self.RofCore.analyzeRange(m.ch, m.sr, m.from, m.to, m.rps, true);
+      self.postMessage({ job: m.job, out: out }, move);
+    } catch (e) { self.postMessage({ job: m.job, err: e && e.message || String(e) }); }
   };
 }
 
@@ -449,14 +816,21 @@ if (typeof document !== 'undefined') (function () {
       else { delete jobs[msg.job]; no(new Error('worker')); }
     });
   }
-  function chans(a) { var o = []; for (var c = 0; c < Math.min(2, a.numberOfChannels); c++) o.push(new Float32Array(a.getChannelData(c))); return o; }
   function pause() { return new Promise(function (r) { setTimeout(r, 30); }); }
-  function runLoad(it) {
-    var ch = chans(it.audio);
-    return ask({ cmd: 'load', id: it.id, ch: ch, sr: it.audio.sampleRate }, ch.map(function (c) { return c.buffer; })).catch(async function () { await pause(); return self.RofCore.analyze(chans(it.audio), it.audio.sampleRate); });
+  /* 后台线程开不了就在页面里算；算法自己报的错照样往外抛 */
+  function run(msg, transfer, here) { return ask(msg, transfer).catch(async function (e) { if (e.message !== 'worker') throw e; await pause(); return here(); }); }
+  function runAac(a) {
+    return run({ cmd: 'aac', cfg: a.cfg, data: a.data, sizes: a.sizes }, [], function () { var p = self.RofAac.decode(a.cfg, a.data, a.sizes); return { pcm: p, res: self.RofCore.analyze(p.ch, p.sr) }; });
   }
-  function runRange(it, from, to, rps) {
-    return ask({ cmd: 'range', id: it.id, from: from, to: to, rps: rps || 0 }).catch(async function () { await pause(); return self.RofCore.analyzeRange(chans(it.audio), it.audio.sampleRate, from, to, rps || 0, true); });
+  function runLoad(p) {
+    var ch = p.ch.map(function (c) { return c.slice(); });
+    return run({ cmd: 'load', ch: ch, sr: p.sr }, ch.map(function (c) { return c.buffer; }), function () { return self.RofCore.analyze(p.ch, p.sr); });
+  }
+  function runRange(it, from, to, rps) {           // 只把要数的那一截交过去
+    var sr = it.pcm.sr, a = Math.max(0, Math.floor((from - 0.1) * sr)), z = Math.min(it.pcm.ch[0].length, Math.ceil((to + 0.1) * sr)), off = a / sr;
+    var ch = it.pcm.ch.map(function (c) { return c.slice(a, z); }), keep = null;
+    return run({ cmd: 'range', ch: ch, sr: sr, from: from - off, to: to - off, rps: rps || 0 }, ch.map(function (c) { return c.buffer; }), function () { keep = it.pcm.ch.map(function (c) { return c.slice(a, z); }); return self.RofCore.analyzeRange(keep, sr, from - off, to - off, rps || 0, true); })
+      .then(function (r) { r.from += off; r.to += off; r.shots = (r.shots || []).map(function (t) { return t + off; }); r.rate = (r.rate || []).map(function (p) { return [p[0] + off, p[1]]; }); return r; });
   }
 
   function f1(v) { return v.toFixed(1); }
@@ -473,20 +847,39 @@ if (typeof document !== 'undefined') (function () {
     for (var i = 0; i < fresh.length; i++) await handle(fresh[i]);
     if (items.length > 1 && items.every(function (x) { return x.when; })) { stop(); items.sort(function (a, b) { return a.when.ms - b.when.ms; }); draw(); }
   }
+  var BAD = {
+    empty: '这个文件是空的。视频可能还在 iCloud 里：先在“照片”里点开，等它下载完再选。',
+    read: '手机没让网页读到这个视频。先在“照片”里点开看一遍，等它下载完，再重新选。',
+    silent: '这个视频里没有声音，数不了。',
+    big: '这个视频的声音格式比较特别，文件又太大，读不了。剪短到一分钟以内再试。',
+    codec: '这个视频的声音格式读不了。用手机自带的相机重新录一段再试。'
+  };
   async function handle(it) {
+    var log = it.log = [], M = self.RofMedia, res = null;
     try {
-      var got = await self.RofAudio(it.file);
-      it.audio = got.audio; it.when = got.when; it.whenKind = got.whenKind; it.cut = got.cut; it.file = null;
+      var m = await M.open(it.file, log);
+      it.when = m.when; it.whenKind = m.whenKind;
+      if (m.aac) {
+        try { var o = await runAac(m.aac); it.pcm = o.pcm; res = o.res; log.push('自带解码 可以' + (o.pcm.bad ? '，坏帧 ' + o.pcm.bad : '')); }
+        catch (e) { log.push('自带解码 ' + M.why(e)); }
+      }
+      if (!it.pcm) it.pcm = await M.system(m, log);
+      it.cut = m.cut; it.file = null;
+      if (!res) res = await runLoad(it.pcm);
     } catch (e) {
-      it.file = null; it.state = 'bad'; it.msg = e && e.message === 'big' ? '这个文件太大，浏览器打不开它的声音。先剪短到一分钟以内再试。' : '读不出这个文件里的声音。确认视频有声音；还不行就换个浏览器，或在手机上重新存成普通视频再试。';
-      draw(); say(it.name + '：读不出声音'); return;
+      it.file = null; it.state = 'bad'; it.msg = BAD[e && e.code] || BAD.codec;
+      if (!log.length || !e.code) log.push(M.why(e));
+      draw(); say(it.name + '：' + it.msg); return;
     }
     if (items.indexOf(it) < 0) return;
-    var r = await runLoad(it);
-    it.overview = r.overview; it.dur = r.dur; it.segs = r.segs;
-    if (!r.segs.length) { it.state = 'none'; it.msg = r.silent ? '这段视频几乎没有声音。' : '没听出连发的声音。至少连打 5 发以上，手机离枪近一点，别用慢动作。也可以在下面的声音条上拖动，自己选一段。'; it.sel = null; }
-    else { it.state = 'ok'; it.cur = r.segs.reduce(function (b, s, i) { return s.n > r.segs[b].n ? i : b; }, 0); }
+    it.overview = res.overview; it.dur = res.dur; it.segs = res.segs;
+    if (!res.segs.length) { it.state = 'none'; it.msg = res.silent ? '这段视频几乎没有声音。' : '没听出连发的声音。至少连打 5 发以上，手机离枪近一点，别用慢动作。也可以在下面的声音条上拖动，自己选一段。'; it.sel = null; }
+    else { it.state = 'ok'; it.cur = res.segs.reduce(function (b, s, i) { return s.n > res.segs[b].n ? i : b; }, 0); }
     draw(); say(it.state === 'ok' ? it.name + '：约 ' + f1(it.segs[it.cur].rps) + ' 发每秒' : it.name + '：' + it.msg);
+  }
+  function phone() {                               // 出错信息里带上手机和浏览器的版本
+    var u = navigator.userAgent, o = u.match(/(?:iPhone|CPU) OS [\d_]+|Android [\d.]+|Windows NT [\d.]+|Mac OS X [\d_.]+/), b = u.match(/(MicroMessenger|CriOS|FxiOS|EdgiOS|Edg|QQBrowser|UCBrowser|Firefox|Chrome|Version)\/[\d.]+/);
+    return (o ? o[0] : '') + ' ' + (b ? b[0] : '');
   }
 
   /* ----- 画面 ----- */
@@ -501,7 +894,7 @@ if (typeof document !== 'undefined') (function () {
     var el = document.createElement('section'); el.className = 'card v-card'; el.id = 'v-' + it.id; el.setAttribute('aria-label', it.name);
     var h = '<div class="v-top"><i class="v-dot" style="background:' + it.color + '"></i><div class="v-id"><input class="v-name" data-name type="text" maxlength="24" value="' + esc(it.name) + '" aria-label="给这段视频起个名字" title="点一下可以改名">' + (it.when ? '<span class="sub">' + (it.whenKind === 'shot' ? '拍摄于 ' : '文件时间 ') + it.when.txt + '</span>' : '') + '</div><button type="button" class="v-x" data-act="del" aria-label="移除 ' + esc(it.name) + '">×</button></div>';
     if (it.state === 'work') h += '<p class="v-wait"><i class="v-spin"></i>正在听声音…</p>';
-    else if (it.state === 'bad') h += '<p class="msg">' + it.msg + '</p>';
+    else if (it.state === 'bad') h += '<p class="msg">' + it.msg + '</p><p class="note v-tech">出错信息（截图发给网站作者就能查）：' + esc(it.log.concat(phone()).join('；')) + '</p>';
     else {
       var r = it.segs[it.cur];
       if (it.state === 'none') h += '<p class="msg">' + it.msg + '</p>';
@@ -514,7 +907,7 @@ if (typeof document !== 'undefined') (function () {
           '<dl class="stats"><div><dt>数到</dt><dd>' + r.n + '<small>发</small></dd></div><div><dt>开头到结尾</dt><dd>' + f1(r.first) + '–' + f1(r.last) + '</dd></div><div><dt>每分钟</dt><dd>' + Math.round(r.rps * 6) * 10 + '<small>发</small></dd></div></dl>' +
           '<canvas class="v-wave" role="img" aria-label="这段连发的声音，' + r.n + ' 个圆点各是一次击发"></canvas>' +
           '<div class="v-play"><button type="button" class="btn" data-act="play">播放</button><button type="button" class="btn" data-act="slow">慢放（四分之一速）</button></div>' +
-          '<p class="note">每个圆点是一次击发。慢放听一遍，圆点跟着枪声一个个亮，就说明数对了。' + (r.n >= 9 && drop >= 1.5 ? '这一段越打越慢，掉了约 ' + Math.round(drop) + '%，多半是电池带载掉压。' : '') + (it.cut ? '视频太长，只听了前 3 分钟。' : '') + '</p>';
+          '<p class="note">每个圆点是一次击发。慢放听一遍，圆点跟着枪声一个个亮，就说明数对了。' + (r.n >= 9 && drop >= 1.5 ? '这一段越打越慢，掉了约 ' + Math.round(drop) + '%，多半是电池带载掉压。' : '') + (it.cut ? '视频太长，只听了前 2 分钟。' : '') + '</p>';
         if (r.maybeDouble) h += '<p class="ewarn">单数发和双数发的声音不一样。双扇齿这样是正常的；不是双扇齿的话，可能把一发数成了两发，点下面的“其实慢一半”看看。</p>';
         else if (r.conf === 1 && !r.fixed) h += '<p class="ewarn">' + (r.n < 6 ? '发数太少，' : '声音比较乱，') + '这个数只能参考。重录一段：手机离枪半米到一米，连打一两秒。</p>';
       }
@@ -534,7 +927,7 @@ if (typeof document !== 'undefined') (function () {
   }
   function act(it, a, b) {
     var r = it.segs[it.cur];
-    if (a === 'del') { stop(); items = items.filter(function (x) { return x !== it; }); if (worker) worker.postMessage({ cmd: 'drop', id: it.id }); draw(); }
+    if (a === 'del') { stop(); items = items.filter(function (x) { return x !== it; }); draw(); }
     else if (a === 'seg') { stop(); it.cur = +b.getAttribute('data-i'); redraw(it); }
     else if (a === 'play' || a === 'slow') play(it, a === 'slow' ? 0.25 : 1);
     else if (a === 'half' || a === 'twice' || a === 'auto') { stop(); again(it, r.from, r.to, a === 'auto' ? 0 : r.rps * (a === 'half' ? 0.5 : 2)); }
@@ -542,7 +935,8 @@ if (typeof document !== 'undefined') (function () {
   }
   function redraw(it) { var old = $('v-' + it.id), n = card(it); if (old) old.replaceWith(n); compare(); paint(it); }
   async function again(it, from, to, rps, hand) {
-    var r = await runRange(it, from, to, rps);
+    var r; try { r = await runRange(it, from, to, rps); } catch (e) { r = { ok: false, n: 0 }; }
+    if (items.indexOf(it) < 0) return;
     if (!r.ok && !(rps && r.n >= 4)) { window.gelRofToast(hand ? '选的这一段没听出连发，换一段试试。' : '按这个速度对不上声音，没有改。'); paint(it); return; }
     if (!r.conf) r.conf = 1;
     r.fixed = !!rps; if (rps) r.maybeDouble = false;
@@ -603,10 +997,12 @@ if (typeof document !== 'undefined') (function () {
   function play(it, rate) {
     var again_ = playing && playing.it === it && playing.rate === rate; stop(); if (again_) return;     // 再点一次就停
     var A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { /* 老系统没有 */ }      // iPhone 拨到静音也能听见
     ac = ac || new A(); if (ac.state !== 'running') ac.resume();
-    var r = it.segs[it.cur], a = Math.max(0, r.shots[0] - 0.12), len = r.shots[r.n - 1] + 0.2 - a, src = ac.createBufferSource();
-    src.buffer = it.audio; src.playbackRate.value = rate; src.connect(ac.destination);
-    var t0 = ac.currentTime + 0.06; src.start(t0, a, len);
+    var r = it.segs[it.cur], sr = it.pcm.sr, i0 = Math.max(0, Math.floor((r.shots[0] - 0.12) * sr)), i1 = Math.min(it.pcm.ch[0].length, Math.ceil((r.shots[r.n - 1] + 0.2) * sr)), a = i0 / sr, len = (i1 - i0) / sr, src = ac.createBufferSource();
+    var ab = ac.createBuffer(it.pcm.ch.length, i1 - i0, sr); it.pcm.ch.forEach(function (c, k) { ab.getChannelData(k).set(c.subarray(i0, i1)); });
+    src.buffer = ab; src.playbackRate.value = rate; src.connect(ac.destination);
+    var t0 = ac.currentTime + 0.06; src.start(t0);
     var me = playing = { it: it, rate: rate, src: src, at: function () { return a + (ac.currentTime - t0) * rate; } };
     src.onended = function () { if (playing === me) stop(); };
     (function tick() { if (playing !== me) return; if (me.at() > a + len + 0.05) { stop(); return; } var cv = document.querySelector('#v-' + it.id + ' .v-wave'); if (cv) paintWave(it, cv, r); requestAnimationFrame(tick); })();
@@ -637,7 +1033,8 @@ if (typeof document !== 'undefined') (function () {
 
   /* ----- 接线 ----- */
   var drop = $('v-drop'), inp = $('v-file'), depth = 0;
-  inp.addEventListener('change', function () { addFiles(inp.files); inp.value = ''; });
+  inp.addEventListener('click', function () { inp.value = ''; });        // 同一个视频也能再选一次；读的时候不去清它
+  inp.addEventListener('change', function () { addFiles(inp.files); });
   function hasFiles(e) { return e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') >= 0; }
   addEventListener('dragenter', function (e) { if (hasFiles(e)) { depth++; if (location.hash === '#video') drop.classList.add('over'); } });
   addEventListener('dragleave', function (e) { if (hasFiles(e) && --depth <= 0) { depth = 0; drop.classList.remove('over'); } });
